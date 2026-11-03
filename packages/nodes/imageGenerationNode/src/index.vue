@@ -11,6 +11,9 @@
     :style="{ width: (previewUrl || inpaintGuideUrl) && imageWidth ? `${imageWidth + 18}px` : undefined }">
     <template v-if="editor?.mode" #top><div ref="paintToolbar" /></template>
     <template #topActions>
+      <el-tooltip v-if="outputFile && isStale" :content="staleHint" placement="bottom">
+        <el-tag type="warning" size="small">依据已变更</el-tag>
+      </el-tooltip>
       <el-button class="panoramaButton" :icon="IconPanoramaHorizontal" :disabled="generating || deleting || uploading || editor?.busy || lighting?.generating || multiAngle?.generating || gridSplit?.splitting || panorama?.busy || !previewUrl" text title="全景图" aria-label="全景图" @click.stop="panorama?.open($event)">全景图<icon-chevron-down class="menuChevron" :size="14" /></el-button>
       <el-button :icon="IconBrush" :disabled="generating || deleting || uploading || lighting?.generating || multiAngle?.generating || panorama?.busy || !previewUrl || gridSplit?.splitting" text title="局部重绘" aria-label="局部重绘" @click.stop="startEditor('inpaint')">局部重绘</el-button>
       <el-button :icon="IconSun" :disabled="generating || deleting || uploading || lighting?.generating || multiAngle?.generating || panorama?.busy || !previewUrl || gridSplit?.splitting" text title="打光" aria-label="打光" @click.stop="openLighting">打光</el-button>
@@ -127,6 +130,7 @@ import modelLabel from "@toonflow/node-shared/modelLabel";
 import { showNodeError } from "@toonflow/node-shared/showNodeError";
 import { useNodeGeneration } from "@toonflow/node-shared/useNodeGeneration";
 import { useNodeReferences } from "@toonflow/node-shared/useNodeReferences";
+import { buildGenerationPreview, confirmGeneration } from "@toonflow/node-shared/confirmGeneration";
 import { useModelForm } from "@toonflow/node-shared/useModelForm";
 import promptInput from "@toonflow/node-shared/promptInput";
 import referenceItem from "@toonflow/node-shared/referenceItem";
@@ -186,6 +190,7 @@ const imageWidth = ref(0);
 let generationController: AbortController | undefined;
 const generationState = useNodeGeneration(outputs, () => generationController?.abort(), {
   ai,
+  basis: () => JSON.stringify([generationInput.value ?? null, data.value.inpaintPrompt]),
   async recover(results, task, signal) {
     if (!task.recoveryData) return results;
     const recovery = task.recoveryData as { input: NodeImageRequest; inpaint: ImageInpaint };
@@ -193,7 +198,11 @@ const generationState = useNodeGeneration(outputs, () => generationController?.a
     return generateInpaint(recovery.input, recovery.inpaint, signal, results.filter(result => result.mediaType === "image"));
   },
 });
-const { generating, pendingRecovery, cancelling } = generationState;
+const { generating, pendingRecovery, cancelling, isStale } = generationState;
+const staleHint = computed(() => {
+  const saved = generationState.provenance.value;
+  return saved ? `提示词、参考素材或模型参数在生成后已修改；当前图片基于 ${new Date(saved.at).toLocaleString("zh-CN", { hour12: false })} 的旧依据，建议重新生成。` : "生成依据已修改，建议重新生成。";
+});
 let generation: Promise<void> | undefined;
 let modelsRequest: Promise<void> | undefined;
 watch(generating, value => { if (!value && !disposed && !deleting.value && !models.value.length) void loadModels().catch(error => showNodeError(error, "模型读取失败")); });
@@ -340,7 +349,7 @@ async function confirmInpaint() {
   await inpaintEditor.createInpaint({ prompt, images }, new AbortController().signal);
 }
 
-async function startGeneration() {
+async function startGeneration(confirmed = false, fromAgent = false) {
   if (cancelling.value) throw new Error("任务正在取消，请稍后重试");
   if (generating.value) throw new Error("图片正在生成，请等待完成");
   if (panorama.value?.visible) throw new Error("请先关闭全景图，再启动图片生成");
@@ -359,23 +368,42 @@ async function startGeneration() {
   const references = refList.value.filter(item => !data.value.inpaint || item.dataType !== "IMAGE" || item.value?.url !== data.value.inpaint.source);
   if (references.some(item => item.value === undefined)) throw new Error("引用节点暂无内容，请先补充引用内容");
   if (!input) throw new Error("请先选择图片模型");
+  const choice = selectedModel.value!;
   const workspace = files.getWorkspaceFiles();
+  const { directory } = await workspace.list();
+  if (!confirmed) {
+    const preview = await buildGenerationPreview({
+      mediaType: "image",
+      model: { providerId: choice.providerId, modelId: choice.modelId, label: choice.label },
+      params: [
+        { label: "分辨率", value: input.size || "默认" },
+        { label: "比例", value: input.ratio || "默认" },
+      ],
+      references: {
+        image: references.filter(item => item.dataType === "IMAGE").length,
+        video: 0,
+        audio: 0,
+        text: references.filter(item => item.dataType === "STRING").length,
+      },
+      supportsPrice: choice.supportsPrice === true,
+    }, ai, { ...input, mediaType: "image" as const, directory });
+    if (fromAgent) return { status: "requiresConfirmation", preview };
+    const ok = await confirmGeneration(preview);
+    if (!ok) return { status: "cancelled" };
+  }
   const controller = new AbortController();
   const inpaintData = data.value.inpaint;
   generationController = controller;
   // ACT: 工具立即返回；任务身份先保存，卸载只停止等待，重新打开后复查。
-  generation = generationState.run(() => workspace.list()
-    .then(({ directory }) => {
-      controller.signal.throwIfAborted();
-      return inpaintData
-        ? generateInpaint({ ...input, directory }, inpaintData, controller.signal)
-        : generationState.generate("image", { ...input, directory }, controller.signal);
-    })
-    .then(([result]) => {
-      controller.signal.throwIfAborted();
-      if (!result) throw new Error("供应商未返回图片");
-      outputs.value.image = { dataType: "IMAGE", value: { url: result.path, mimeType: result.mimeType } };
-    }))
+  generation = generationState.run(async () => {
+    controller.signal.throwIfAborted();
+    const [result] = await (inpaintData
+      ? generateInpaint({ ...input, directory }, inpaintData, controller.signal)
+      : generationState.generate("image", { ...input, directory }, controller.signal));
+    controller.signal.throwIfAborted();
+    if (!result) throw new Error("供应商未返回图片");
+    outputs.value.image = { dataType: "IMAGE", value: { url: result.path, mimeType: result.mimeType } };
+  })
     .catch((error) => showNodeError(error, "图片生成失败"))
     .finally(() => {
       generationController = undefined;
@@ -501,11 +529,11 @@ nodeTools.register({
 
 nodeTools.register({
   name: "generateImage",
-  description: "启动此节点的后台普通图片生成，使用普通生成提示词、模型、分辨率、比例和参考图片；局部重绘模式下须先退出；立即返回已开始，用 getGenerationStatus 查询完成结果，cancelGeneration 停止生成",
-  parameters: z.strictObject({}),
-  execute(_args, { signal }) {
+  description: "启动此节点的后台普通图片生成，使用普通生成提示词、模型、分辨率、比例和参考图片；局部重绘模式下须先退出；不带 confirmed 时仅返回生成预览（模型、参数、参考素材、预估价格），不执行；请将预览展示给用户，获得明确确认后再传 confirmed: true 执行；用 getGenerationStatus 查询完成结果，cancelGeneration 停止生成",
+  parameters: z.strictObject({ confirmed: z.boolean().optional() }),
+  execute({ confirmed }, { signal }) {
     signal?.throwIfAborted();
-    return startGeneration();
+    return startGeneration(confirmed ?? false, true);
   },
 });
 </script>

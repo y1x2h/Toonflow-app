@@ -91,6 +91,8 @@ export interface MediaModel {
   durationResolutionMap?: { duration: number[]; resolution: string[] }[];
   audio?: boolean | "optional";
   voices?: { title: string; voice: string }[];
+  /** 该模型把 {{ref N}} 转换成的引用前缀，仅用于核对供应商实际映射。 */
+  promptDialect?: { image?: string; video?: string; audio?: string };
 }
 
 export interface MediaReference {

@@ -1,0 +1,71 @@
+# Toonflow 技能索引
+# 给 Agent 和维护者的元数据快照：先定位技能，再读对应 SKILL.md 正文。
+# 宿主不解析本文件；技能发现仍以各目录内 SKILL.md 的 frontmatter 为准。
+# productionGroup 相同的技能覆盖同一条制作链路，同一轮只选一个，不混用两套流程。
+
+version = 1
+
+[[skills]]
+id = "v118workflow"
+name = "v118workflow"
+kind = "episodeWorkflow"
+path = "v118workflow/SKILL.md"
+displayName = "v1.1.8 分集制作流程"
+priority = 10
+productionGroup = "episodeProduction"
+summary = "从小说或定稿剧本起，逐阶段产出剧本、资产、分镜、图片与视频，每步回读并确认。"
+useWhen = [
+  "导入现成小说后改编拆分剧本与分镜",
+  "需要完整分集链路和逐阶段确认记录",
+  "复用 v1.1.8 编剧与制作方法",
+]
+doNotUseWhen = [
+  "只讨论或编辑技能本身",
+  "只要求对话文字，不操作画布",
+]
+references = [
+  "v118workflow/references/adaptationStrategy.md",
+  "v118workflow/references/episodeScript.md",
+  "v118workflow/references/storyboardTable.md",
+  "v118workflow/references/storyboardPanel.md",
+  "v118workflow/references/videoProduction.md",
+]
+genrePacks = [
+  "v118workflow/references/genrePacks/periodPalace.md",
+  "v118workflow/references/genrePacks/urbanRebirth.md",
+  "v118workflow/references/genrePacks/xianxiaCultivation.md",
+  "v118workflow/references/genrePacks/mysteryInvestigation.md",
+]
+
+[[skills]]
+id = "workflow"
+name = "workflow"
+kind = "episodeWorkflow"
+path = "workflow/SKILL.md"
+displayName = "视频制作工作流"
+priority = 20
+productionGroup = "episodeProduction"
+summary = "把创意、小说或定稿剧本直接做成文本、图片与视频，内嵌 Seedance 分段提示词导演规则。"
+useWhen = [
+  "已有定稿剧本或时间轴，目标是直接生成视频",
+  "明确使用 Seedance 2.0 或 2.5 提示词路由",
+]
+doNotUseWhen = [
+  "需要章节事件、故事骨架、改编策略等分集编剧产物",
+  "只处理资产、剧本阅读或诊断",
+]
+
+[[skills]]
+id = "canvas"
+name = "canvas"
+kind = "reference"
+path = "canvas/SKILL.md"
+priority = 30
+productionGroup = ""
+summary = "画布节点、连线与文件操作的通用执行规范。"
+useWhen = [
+  "核对画布工具参数、节点读写与归档方式",
+]
+doNotUseWhen = [
+  "需要完整分集制作流程",
+]

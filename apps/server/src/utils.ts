@@ -6,6 +6,8 @@ import * as providerDebug from "@/utils/media/debug";
 import * as mediaGeneration from "@/utils/media/generation";
 import * as mediaSchemas from "@/utils/media/schemas";
 import * as mediaTasks from "@/utils/media/tasks";
+import * as mediaUsage from "@/utils/media/usage";
+import * as mediaTimeline from "@/utils/media/timeline";
 import * as mediaProvider from "@/utils/media/provider";
 import * as mediaBilling from "@/utils/media/billing";
 import * as mediaPreview from "@/utils/media/preview";
@@ -45,6 +47,8 @@ export default {
   mediaGeneration,
   mediaSchemas,
   mediaTasks,
+  mediaUsage,
+  mediaTimeline,
   mediaProvider,
   mediaBilling,
   mediaPreview,

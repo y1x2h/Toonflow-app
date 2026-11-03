@@ -10,6 +10,9 @@
     :bottomWidth="660"
     :style="{ width: previewUrl && videoWidth ? `${videoWidth + 18}px` : undefined }">
     <template #topActions>
+      <el-tooltip v-if="outputFile && isStale" :content="staleHint" placement="bottom">
+        <el-tag type="warning" size="small">依据已变更</el-tag>
+      </el-tooltip>
       <el-button :icon="IconMusic" text :disabled="!outputFile || generating || deleting || uploading || actions?.processing" @click.stop="actions?.open('extractAudio')">提取音轨</el-button>
       <el-button :icon="IconLayersSubtract" text :disabled="!outputFile || generating || deleting || uploading || actions?.processing" @click.stop="actions?.open('separate')">分离音视频</el-button>
       <el-button :icon="IconScissors" text :disabled="!outputFile || generating || deleting || uploading || actions?.processing" @click.stop="actions?.open('trim')">截取片段</el-button>
@@ -43,11 +46,25 @@
     </div>
     <template #bottom>
       <el-card class="promptCard" shadow="never" :bodyStyle="{ padding: '14px 16px 12px' }">
-        <referenceItem
-          v-if="refList.length"
-          v-model="refList"
-          @preview="setReferencePreview"
-          @remove="removeReference" />
+        <div v-if="refList.length" class="referenceSlotsBar">
+          <referenceItem
+            v-model="refList"
+            @preview="setReferencePreview"
+            @remove="removeReference" />
+          <el-popover trigger="click" placement="top-start" :width="380" :showArrow="false">
+            <template #reference>
+              <el-button class="slotTrigger nodrag nopan" text size="small" :icon="IconAdjustments" title="标注每个参考素材的用途、必须控制与不得控制内容" aria-label="参考槽位">参考槽位</el-button>
+            </template>
+            <div class="referenceSlots nodrag nopan" @keydown.stop @pointerdown.stop>
+              <div v-for="(item, index) in refList" :key="referenceSlotKey(item)" class="referenceSlot">
+                <div class="slotTitle">参考 {{ index + 1 }}</div>
+                <el-input :modelValue="data.referenceSlots[referenceSlotKey(item)]?.usage ?? ''" size="small" placeholder="用途，例：角色A 的脸型与发型" @update:modelValue="setReferenceSlot(item, 'usage', $event)" />
+                <el-input :modelValue="data.referenceSlots[referenceSlotKey(item)]?.control ?? ''" size="small" placeholder="必须控制，例：保持服装颜色" @update:modelValue="setReferenceSlot(item, 'control', $event)" />
+                <el-input :modelValue="data.referenceSlots[referenceSlotKey(item)]?.avoid ?? ''" size="small" placeholder="不得控制，例：不要改变场景布局" @update:modelValue="setReferenceSlot(item, 'avoid', $event)" />
+              </div>
+            </div>
+          </el-popover>
+        </div>
         <div v-if="frameMode" class="referenceHint">
           {{ selectedMode === "startFrameOptional" ? "仅一张图片时作为尾帧；两张图片按顺序作为首帧、尾帧" : "图片引用按顺序作为首帧、尾帧" }}
         </div>
@@ -107,8 +124,8 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onScopeDispose, ref, shallowRef, watch } from "vue";
-import { ElButton, ElCard, ElSelect, ElOption, ElOptionGroup, ElLoading, ElDropdown, ElDropdownMenu, ElDropdownItem } from "element-plus";
-import { IconCameraAi, IconSparkles, IconArrowUp, IconPlayerStop, IconTransfer, IconMusic, IconLayersSubtract, IconScissors, IconMovie, IconPhotoScan, IconPlayerSkipBack, IconPlayerSkipForward } from "@tabler/icons-vue";
+import { ElButton, ElCard, ElSelect, ElOption, ElOptionGroup, ElLoading, ElDropdown, ElDropdownMenu, ElDropdownItem, ElInput, ElPopover } from "element-plus";
+import { IconAdjustments, IconCameraAi, IconSparkles, IconArrowUp, IconPlayerStop, IconTransfer, IconMusic, IconLayersSubtract, IconScissors, IconMovie, IconPhotoScan, IconPlayerSkipBack, IconPlayerSkipForward } from "@tabler/icons-vue";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeMediaModel, type NodeVideoRequest, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
 import { groupNodeModels } from "@toonflow/node-shared/groupNodeModels";
 import modelLabel from "@toonflow/node-shared/modelLabel";
@@ -116,6 +133,7 @@ import { showNodeError } from "@toonflow/node-shared/showNodeError";
 import { useNodeGeneration } from "@toonflow/node-shared/useNodeGeneration";
 import { useModelForm } from "@toonflow/node-shared/useModelForm";
 import { useNodeReferences } from "@toonflow/node-shared/useNodeReferences";
+import { buildGenerationPreview, confirmGeneration } from "@toonflow/node-shared/confirmGeneration";
 import { getPromptText } from "@toonflow/node-shared/promptText";
 import promptInput from "@toonflow/node-shared/promptInput";
 import videoPlayer from "@toonflow/node-video/videoPlayer";
@@ -139,7 +157,9 @@ const { id, node, nodeProps, nodeEvent, outputs, files, ai, updateNodeInternals 
   label: "视频生成",
 });
 type PromptModel = NonNullable<InstanceType<typeof promptInput>["$props"]["modelValue"]>;
-const data = computed(() => node.data as { prompt: string; promptModel: PromptModel; model: string; duration?: number; resolution: string; ratio: string; mode: string; generateAudio: boolean; other: Record<string, unknown> });
+type ReferenceSlot = { usage?: string; control?: string; avoid?: string };
+const data = computed(() => node.data as { prompt: string; promptModel: PromptModel; model: string; duration?: number; resolution: string; ratio: string; mode: string; generateAudio: boolean; other: Record<string, unknown>; referenceSlots: Record<string, ReferenceSlot> });
+data.value.referenceSlots ??= {};
 data.value.prompt ??= "";
 data.value.promptModel ??= [];
 data.value.model ??= "";
@@ -159,8 +179,15 @@ const player = ref<InstanceType<typeof videoPlayer>>();
 const actions = ref<InstanceType<typeof videoActions>>();
 const videoWidth = ref(0);
 let generationController: AbortController | undefined;
-const generationState = useNodeGeneration(outputs, () => generationController?.abort(), { ai });
-const { generating, pendingRecovery, cancelling } = generationState;
+const generationState = useNodeGeneration(outputs, () => generationController?.abort(), {
+  ai,
+  basis: () => JSON.stringify([generationInput.value ?? null, getReferenceSlotText()]),
+});
+const { generating, pendingRecovery, cancelling, isStale } = generationState;
+const staleHint = computed(() => {
+  const saved = generationState.provenance.value;
+  return saved ? `提示词、参考素材或模型参数在生成后已修改；当前视频基于 ${new Date(saved.at).toLocaleString("zh-CN", { hour12: false })} 的旧依据，建议重新生成。` : "生成依据已修改，建议重新生成。";
+});
 let generation: Promise<void> | undefined;
 let modelsRequest: Promise<void> | undefined;
 watch(generating, value => { if (!value && !disposed && !deleting.value && !models.value.length) void loadModels().catch(error => showNodeError(error, "模型读取失败")); });
@@ -176,6 +203,29 @@ const mediaCounts = computed(() => ({
   audio: refList.value.filter((item) => item.dataType === "AUDIO").length,
 }));
 const matchingModes = computed(() => getMatchingModes(selectedModel.value));
+
+function referenceSlotKey(item: { source: string; sourceHandle: string }) {
+  return JSON.stringify([item.source, item.sourceHandle]);
+}
+
+function setReferenceSlot(item: { source: string; sourceHandle: string }, field: keyof ReferenceSlot, value: string) {
+  const key = referenceSlotKey(item);
+  data.value.referenceSlots = { ...data.value.referenceSlots, [key]: { ...data.value.referenceSlots[key], [field]: value } };
+}
+
+// ACT: 槽位规范只追加到实际提交的 prompt，不写回用户编辑区，避免破坏提示词内容和 {{ref N}} 顺序。
+function getReferenceSlotText() {
+  const lines = refList.value.flatMap((item, index) => {
+    const slot = data.value.referenceSlots[referenceSlotKey(item)];
+    const parts = [
+      slot?.usage ? `用途：${slot.usage}` : "",
+      slot?.control ? `必须控制：${slot.control}` : "",
+      slot?.avoid ? `不得控制：${slot.avoid}` : "",
+    ].filter(Boolean);
+    return parts.length ? [`{{ref ${index + 1}}}：${parts.join("；")}`] : [];
+  });
+  return lines.length ? `参考槽位：\n${lines.join("\n")}` : "";
+}
 
 function getMatchingModes(choice?: NodeMediaModel) {
   return (choice?.mode ?? []).filter((mode) => {
@@ -346,7 +396,7 @@ function loadModels() {
   return modelsRequest;
 }
 
-async function startGeneration() {
+async function startGeneration(confirmed = false, fromAgent = false) {
   if (cancelling.value) throw new Error("任务正在取消，请稍后重试");
   if (generating.value) throw new Error("视频正在生成，请等待完成");
   if (uploading.value) throw new Error("视频正在替换，请等待完成");
@@ -363,7 +413,8 @@ async function startGeneration() {
     if (value === undefined) throw new Error("提示词引用的素材已失效，请重新选择引用");
     return value;
   }) : data.value.prompt;
-  const input = getGenerationInput(prompt);
+  const slotText = getReferenceSlotText();
+  const input = getGenerationInput(slotText ? `${prompt}\n\n${slotText}` : prompt);
   if (!choice || !input) throw new Error("请先选择视频模型");
   if (!input.prompt) throw new Error("请输入生成提示词");
   if (refList.value.some(item => item.value === undefined)) throw new Error("引用节点暂无内容，请先补充引用内容");
@@ -373,20 +424,35 @@ async function startGeneration() {
   }
   if (choice.mode?.length && !matchingModes.value.length) throw new Error("当前模型没有适合这些参考素材的生成模式，请更换模型或调整引用");
   const workspace = files.getWorkspaceFiles();
+  const { directory } = await workspace.list();
+  if (!confirmed) {
+    const preview = await buildGenerationPreview({
+      mediaType: "video",
+      model: { providerId: choice.providerId, modelId: choice.modelId, label: choice.label },
+      params: [
+        { label: "时长", value: `${input.duration} 秒` },
+        { label: "分辨率", value: input.resolution || "默认" },
+        { label: "比例", value: input.ratio || "默认" },
+        { label: "模式", value: String(input.mode ?? "") },
+        { label: "生成音频", value: input.generateAudio ? "是" : "否" },
+      ],
+      references: { ...mediaCounts.value, text: refList.value.filter(item => item.dataType === "STRING").length },
+      supportsPrice: choice.supportsPrice === true,
+    }, ai, { ...input, mediaType: "video" as const, directory });
+    if (fromAgent) return { status: "requiresConfirmation", preview };
+    const ok = await confirmGeneration(preview);
+    if (!ok) return { status: "cancelled" };
+  }
   const controller = new AbortController();
   generationController = controller;
   // ACT: 工具立即返回；任务身份先保存，卸载只停止等待，重新打开后复查。
-  generation = generationState.run(() => workspace
-    .list()
-    .then(({ directory }) => {
-      controller.signal.throwIfAborted();
-      return generationState.generate("video", { ...input, directory }, controller.signal);
-    })
-    .then(([result]) => {
-      controller.signal.throwIfAborted();
-      if (!result) throw new Error("供应商未返回视频");
-      outputs.value.video = { dataType: "VIDEO", value: { url: result.path, mimeType: result.mimeType } };
-    }))
+  generation = generationState.run(async () => {
+    controller.signal.throwIfAborted();
+    const [result] = await generationState.generate("video", { ...input, directory }, controller.signal);
+    controller.signal.throwIfAborted();
+    if (!result) throw new Error("供应商未返回视频");
+    outputs.value.video = { dataType: "VIDEO", value: { url: result.path, mimeType: result.mimeType } };
+  })
     .catch((error) => showNodeError(error, "视频生成失败"))
     .finally(() => {
       generationController = undefined;
@@ -499,12 +565,40 @@ nodeTools.register({
 });
 
 nodeTools.register({
+  name: "setReferenceSlots",
+  description: "设置此视频节点各参考素材的用途、必须控制与不得控制内容；index 从 1 开始，对应提示词中的 {{ref N}}；只写标注，不修改提示词、模型或启动生成，提交生成时自动追加到提示词末尾",
+  parameters: z.strictObject({
+    slots: z.array(z.strictObject({
+      index: z.number().int().positive(),
+      usage: z.string().optional().describe("这个参考负责提供什么，例如角色A 的脸型与发型"),
+      control: z.string().optional().describe("必须遵循的约束，例如保持服装颜色和纹样"),
+      avoid: z.string().optional().describe("不得由它决定的内容，例如不要影响场景布局和其他角色"),
+    })).min(1),
+  }),
+  execute({ slots }) {
+    if (deleting.value) throw new Error("节点正在删除，请稍后修改");
+    const items = slots.map((slot) => {
+      const item = refList.value[slot.index - 1];
+      if (!item) throw new Error(`参考 ${slot.index} 不存在，当前共 ${refList.value.length} 个参考`);
+      return [referenceSlotKey(item), slot] as const;
+    });
+    const next = { ...data.value.referenceSlots };
+    for (const [key, slot] of items) next[key] = { usage: slot.usage, control: slot.control, avoid: slot.avoid };
+    data.value.referenceSlots = next;
+    return {
+      referenceCount: refList.value.length,
+      slots: refList.value.map((item, index) => ({ index: index + 1, ...data.value.referenceSlots[referenceSlotKey(item)] })),
+    };
+  },
+});
+
+nodeTools.register({
   name: "generateVideo",
-  description: "启动此节点的后台视频生成，使用当前提示词、模型、模式、时长、分辨率、比例和参考素材；立即返回已开始，用 getGenerationStatus 查询完成结果，cancelGeneration 停止生成",
-  parameters: z.strictObject({}),
-  execute(_args, { signal }) {
+  description: "启动此节点的后台视频生成，使用当前提示词、模型、模式、时长、分辨率、比例和参考素材；不带 confirmed 时仅返回生成预览（模型、参数、参考素材、预估价格），不执行；请将预览展示给用户，获得明确确认后再传 confirmed: true 执行；用 getGenerationStatus 查询完成结果，cancelGeneration 停止生成",
+  parameters: z.strictObject({ confirmed: z.boolean().optional() }),
+  execute({ confirmed }, { signal }) {
     signal?.throwIfAborted();
-    return startGeneration();
+    return startGeneration(confirmed ?? false, true);
   },
 });
 </script>
@@ -541,6 +635,18 @@ nodeTools.register({
 }
 
 .promptCard {
+  .referenceSlotsBar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+
+    .slotTrigger {
+      flex-shrink: 0;
+      padding: 0 4px;
+    }
+  }
+
   .referenceHint {
     margin: 8px 0;
     color: var(--el-text-color-secondary);
@@ -583,6 +689,21 @@ nodeTools.register({
         --el-button-hover-border-color: transparent;
         --el-button-hover-text-color: var(--el-bg-color);
       }
+    }
+  }
+}
+
+.referenceSlots {
+  display: grid;
+  gap: 10px;
+
+  .referenceSlot {
+    display: grid;
+    gap: 6px;
+
+    .slotTitle {
+      color: var(--el-text-color-secondary);
+      font-size: 12px;
     }
   }
 }

@@ -19,6 +19,8 @@ interface ProviderModel<TRules extends readonly ProviderFormRule[] = readonly Pr
   mode?: (ImageMode | VideoMode)[];
   associationSkills?: string;
   audio?: "optional" | boolean;
+  /** 提示词引用 {{ref N}} 转换为平台引用语法时的前缀；缺省表示该模型不转换，或按供应商固定规则处理。 */
+  promptDialect?: { image?: string; video?: string; audio?: string };
   imageSizes?: string[];
   imageRatios?: string[];
   durationResolutionMap?: { duration: number[]; resolution: string[] }[];

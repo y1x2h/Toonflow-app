@@ -76,10 +76,10 @@ function videoPrompt(request: ReferencedVideoRequest, mode: VideoMode) {
     }
     if (frameImage) return reference.index === 0 ? "首帧" : "尾帧";
     // APIMart 与 MiniMax H3 API 示例均按媒体类型计数：视频与音频同传时仍引用 Audio 1。
-    const labels = model.startsWith("minimax-h3") ? { image: "Image ", video: "Video ", audio: "Audio " }
-      : model.startsWith("wan3.") ? { image: "图", video: "视频", audio: "音频" }
-      : model.includes("seedance-2.5") ? { image: "@图片", video: "@视频", audio: "@音频" }
-      : { image: "图片", video: "视频", audio: "音频" };
+    const labels = model.startsWith("minimax-h3") ? promptDialects["minimax-h3"]
+      : model.startsWith("wan3.") ? promptDialects["wan3.0-video"]
+      : model.includes("seedance-2.5") ? promptDialects["seedance-2.5"]
+      : promptDialects["seedance-2.0"];
     return `${labels[reference.type]}${reference.index + 1}`;
   });
 }
@@ -234,6 +234,16 @@ async function finishVideoReviews(context: ProviderContext, apiKey: string, data
   return submitVideo(context, apiKey, body, { kind: "media", mediaType: "video", model: data.model, region: data.region, deadline: data.deadline }, signal);
 }
 
+// ACT: 引用方言集中声明，模型档案与转换函数共用同一份值，避免两处漂移。
+const promptDialects = {
+  "seedance-2.5": { image: "@图片", video: "@视频", audio: "@音频" },
+  "seedance-2.0": { image: "图片", video: "视频", audio: "音频" },
+  "seedance-2.0-fast": { image: "图片", video: "视频", audio: "音频" },
+  "seedance-2.0-mini": { image: "图片", video: "视频", audio: "音频" },
+  "wan3.0-video": { image: "图", video: "视频", audio: "音频" },
+  "minimax-h3": { image: "Image ", video: "Video ", audio: "Audio " },
+} satisfies Record<string, { image: string; video: string; audio: string }>;
+
 export default {
   id: "apiMart",
   label: "APIMart",
@@ -251,6 +261,7 @@ export default {
       type: "video",
       mode: ["text", "startFrameOptional", ["imageReference:9", "videoReference:3", "audioReference:3"]],
       audio: "optional",
+      promptDialect: promptDialects["seedance-2.5"],
       durationResolutionMap: [
         { duration: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30], resolution: ["480p", "720p"] },
       ],
@@ -261,6 +272,7 @@ export default {
       type: "video",
       mode: ["text", "startFrameOptional", ["imageReference:9", "videoReference:3", "audioReference:3"]],
       audio: "optional",
+      promptDialect: promptDialects["seedance-2.0"],
       durationResolutionMap: [{ duration: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], resolution: ["480p", "720p", "1080p"] }],
     },
     {
@@ -269,6 +281,7 @@ export default {
       type: "video",
       mode: ["text", "startFrameOptional", ["imageReference:9", "videoReference:3", "audioReference:3"]],
       audio: "optional",
+      promptDialect: promptDialects["seedance-2.0-fast"],
       durationResolutionMap: [{ duration: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], resolution: ["480p", "720p"] }],
     },
     {
@@ -277,6 +290,7 @@ export default {
       type: "video",
       mode: ["text", "startFrameOptional", ["imageReference:9", "videoReference:3", "audioReference:3"]],
       audio: "optional",
+      promptDialect: promptDialects["seedance-2.0-mini"],
       durationResolutionMap: [{ duration: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], resolution: ["480p", "720p"] }],
     },
     {
@@ -285,6 +299,7 @@ export default {
       type: "video",
       mode: ["text", "startFrameOptional", ["imageReference:10", "videoReference:5", "audioReference:5"]],
       audio: true,
+      promptDialect: promptDialects["wan3.0-video"],
       durationResolutionMap: [
         { duration: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30], resolution: ["480P", "720P", "1080p"] },
       ],
@@ -295,6 +310,7 @@ export default {
       type: "video",
       mode: ["text", "startFrameOptional", ["imageReference:9", "videoReference:3", "audioReference:3"]],
       audio: "optional",
+      promptDialect: promptDialects["minimax-h3"],
       durationResolutionMap: [{ duration: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], resolution: ["768P", "2K"] }],
     },
     { id: "seedream-5-0-lite", label: "Doubao Seedream 5.0 Lite", type: "image", mode: ["text", "singleImage", "multiReference"] },

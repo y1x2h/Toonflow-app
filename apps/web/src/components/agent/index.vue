@@ -368,6 +368,10 @@ onBeforeUnmount(() => {
   window.removeEventListener("pagehide", pageHide);
 });
 
+defineExpose({
+  sendPrompt: (text: string) => conversationRefs.get(conversationKey.value)?.sendPrompt(text),
+});
+
 </script>
 
 <style scoped lang="scss">

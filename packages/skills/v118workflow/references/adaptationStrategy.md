@@ -12,6 +12,7 @@
 
 - 必须读取 [编剧方法](knowledge/scriptCraft.md) 的“改编取舍与世界观”“信息差、钩子与反转”“审核方法与问题分级”，需要时回看人物与密度方法。
 - 必须读取 [叙事类型](knowledge/narrativeGenres.md) 的通用规则及已确认主/辅助类型，用其信息释放、表演、声音和留白方法制定具体载体转换；不能仅压缩台词了事。
+- 按来源题材选读 [题材模板库](genrePacks/) 中匹配的一到两个包：古装宫斗 `periodPalace.md`、都市重生 `urbanRebirth.md`、玄幻仙侠 `xianxiaCultivation.md`、悬疑推理 `mysteryInvestigation.md`。只取与本次来源一致的功能位、节奏与词库；题材不匹配时不强行套用，也不把模板当成本次故事本身。
 
 ## 执行方法
 

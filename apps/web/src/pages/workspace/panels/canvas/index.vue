@@ -395,6 +395,8 @@ function getCanvasContext() {
 }
 const canvasReady = computed(() => !!canvasId.value && !nodeListLoading.value && nodeLoads.size === 0);
 provide("canvas", getCanvasContext);
+provide("storyboardToVideoNodes", () => storyboardToVideoNodes());
+provide("canvasReady", canvasReady);
 provide("nodePersistence", () => {
   const directory = project.value?.directory;
   const canvasPath = canvasId.value;
@@ -418,7 +420,7 @@ provide("nodePersistence", () => {
     },
   };
 });
-defineExpose({ canvasId, canvasReady, getCanvasContext, addNodeAtPointer, readDocumentNode, saveDocumentNode, mountDocumentNode, observeDocumentNode, prepareCanvasDelete, flushSave: flushCanvasSave, cancelSave: cancelCanvasSave,
+defineExpose({ canvasId, canvasReady, getCanvasContext, addNodeAtPointer, storyboardToVideoNodes, readDocumentNode, saveDocumentNode, mountDocumentNode, observeDocumentNode, prepareCanvasDelete, flushSave: flushCanvasSave, cancelSave: cancelCanvasSave,
   openNodeSearch: () => nodeSearchRef.value?.open(),
   getCanvases: (signal?: AbortSignal) => {
     if (!canvasMenuRef.value) throw new Error("画布菜单尚未就绪");
@@ -662,6 +664,46 @@ function addNodeAtPointer() {
   if (!rect) return;
   const position = pointerPosition ?? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
   void nodeMenuRef.value?.openMenu(new MouseEvent("contextmenu", { clientX: position.x, clientY: position.y }), true);
+}
+
+// ACT: 分镜表一键转视频节点。仅解析七列 markdown 表格，创建视频节点并填入画面描述/运镜/台词/音效与时长，不自动连线资产、不自动生成。
+async function storyboardToVideoNodes() {
+  if (!canvasReady.value) return ElMessage.warning("画布尚未就绪");
+  const textNode = flow.getSelectedNodes.value.find(node => node.type === "remote-textNode" || node.type === "textNode");
+  if (!textNode) return ElMessage.warning("请先选中包含分镜表的文本节点");
+  const text = ((textNode.data as { text?: string })?.text
+    ?? (textNode as unknown as { outputs?: { text?: { value?: string } } }).outputs?.text?.value
+    ?? "").trim();
+  if (!text) return ElMessage.warning("文本节点为空，无法生成分镜");
+  const lines = text.split("\n");
+  const headerIndex = lines.findIndex(line => /序号.*画面描述|画面描述.*时长/.test(line));
+  if (headerIndex < 0) return ElMessage.warning("未找到分镜表表头（需包含「序号」「画面描述」「时长」等列）");
+  const videoType = availableNodes.value.find(node => node.type === "remote-videoGenerationNode")?.type ?? "remote-videoGenerationNode";
+  const created: string[] = [];
+  const startX = textNode.position.x + 320;
+  let rowY = textNode.position.y;
+  for (let i = headerIndex + 2; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line.startsWith("|")) continue;
+    const cells = line.split("|").slice(1, -1).map(cell => cell.trim());
+    if (cells.length < 2 || /^-+$/.test(cells[0] || "")) continue;
+    const [no, scene, durationRaw, shotSize, camera, dialogue, sound] = cells;
+    if (!scene) continue;
+    const duration = Math.max(1, Math.round(parseFloat(durationRaw) || 5));
+    const prompt = [scene, shotSize ? `景别：${shotSize}` : "", camera ? `运镜：${camera}` : "", dialogue ? `台词：${dialogue}` : "", sound ? `音效：${sound}` : ""].filter(Boolean).join("\n");
+    const id = crypto.randomUUID();
+    addNodes({
+      id,
+      type: videoType,
+      position: { x: startX, y: rowY },
+      data: { label: no ? `镜头${no}` : "视频生成", prompt, duration },
+    });
+    created.push(id);
+    rowY += 180;
+  }
+  if (!created.length) return ElMessage.warning("分镜表中没有可解析的镜头行");
+  await nextTick();
+  ElMessage.success(`已创建 ${created.length} 个视频节点，请手动连接资产参考并确认后生成`);
 }
 
 async function changeHistory(direction: "undo" | "redo") {

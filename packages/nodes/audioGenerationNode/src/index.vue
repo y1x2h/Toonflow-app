@@ -79,6 +79,7 @@ import { useAudioTranscription } from "@toonflow/node-shared/useAudioTranscripti
 import { getMediaMimeType } from "@toonflow/node-shared/mediaTypes";
 import type { PcmOptions } from "@toonflow/node-shared/pcmPreview";
 import { useNodeReferences } from "@toonflow/node-shared/useNodeReferences";
+import { buildGenerationPreview, confirmGeneration } from "@toonflow/node-shared/confirmGeneration";
 import { useModelForm } from "@toonflow/node-shared/useModelForm";
 import audioPlayer from "@toonflow/node-audio/audioPlayer";
 import audioActions from "@toonflow/node-audio/audioActions";
@@ -211,7 +212,7 @@ function loadModels() {
   return modelsRequest;
 }
 
-async function startGeneration() {
+async function startGeneration(confirmed = false, fromAgent = false) {
   if (cancelling.value) throw new Error("任务正在取消，请稍后重试");
   if (busy.value || disposed) throw new Error("音频正在处理或节点已关闭，请稍后重试");
   if (pendingRecovery.value) {
@@ -224,11 +225,33 @@ async function startGeneration() {
   if (!referencesAllowed(refList.value)) throw new Error("图片和音频不能同时引用，且合计最多引用一个；文本数量不限");
   if (refList.value.some(item => item.value === undefined)) throw new Error("引用节点暂无内容，请先补充引用内容");
   if (!languageOptions.some(item => item.value === data.value.language) || !sampleRateOptions.includes(data.value.sampleRate) || !formatOptions.includes(data.value.format)) throw new Error("请重新选择有效的语种、采样率和输出格式");
+  const choice = selectedModel.value!;
   const workspace = files.getWorkspaceFiles();
+  const { directory } = await workspace.list();
+  if (!confirmed) {
+    const preview = await buildGenerationPreview({
+      mediaType: "audio",
+      model: { providerId: choice.providerId, modelId: choice.modelId, label: choice.label },
+      params: [
+        { label: "语种", value: data.value.language },
+        { label: "采样率", value: `${data.value.sampleRate} Hz` },
+        { label: "格式", value: data.value.format },
+      ],
+      references: {
+        image: refList.value.filter(item => item.dataType === "IMAGE").length,
+        video: 0,
+        audio: refList.value.filter(item => item.dataType === "AUDIO").length,
+        text: refList.value.filter(item => item.dataType === "STRING").length,
+      },
+      supportsPrice: choice.supportsPrice === true,
+    }, ai, { ...input, mediaType: "audio" as const, directory });
+    if (fromAgent) return { status: "requiresConfirmation", preview };
+    const ok = await confirmGeneration(preview);
+    if (!ok) return { status: "cancelled" };
+  }
   const controller = new AbortController();
   generationController = controller;
   generation = generationState.run(async () => {
-    const { directory } = await workspace.list();
     controller.signal.throwIfAborted();
     const [result] = await generationState.generate("audio", { ...input, directory }, controller.signal);
     controller.signal.throwIfAborted();
@@ -343,11 +366,11 @@ nodeTools.register({
 });
 nodeTools.register({
   name: "generateAudio",
-  description: "使用当前提示词、模型、语种、采样率、格式和可选参考图片或音频启动后台生成；图片与音频互斥且合计最多一个，文本不限；立即返回已开始，用 getGenerationStatus 查询结果、cancelGeneration 停止",
-  parameters: z.strictObject({}),
-  execute(_args, { signal }) {
+  description: "使用当前提示词、模型、语种、采样率、格式和可选参考图片或音频启动后台生成；图片与音频互斥且合计最多一个，文本不限；不带 confirmed 时仅返回生成预览（模型、参数、参考素材、预估价格），不执行；请将预览展示给用户，获得明确确认后再传 confirmed: true 执行；用 getGenerationStatus 查询结果、cancelGeneration 停止",
+  parameters: z.strictObject({ confirmed: z.boolean().optional() }),
+  execute({ confirmed }, { signal }) {
     signal?.throwIfAborted();
-    return startGeneration();
+    return startGeneration(confirmed ?? false, true);
   },
 });
 </script>

@@ -8,6 +8,7 @@ import { z } from "zod";
 import { error, errorFromCause, success } from "@/lib/responseFormat";
 import conf from "@/utils/conf";
 import { generateMedia, type MediaGenerationCheckpoint } from "@/utils/media/generation";
+import { recordMediaUsage } from "@/utils/media/usage";
 import { resolveWorkspacePath } from "@/utils/workspace/files";
 
 const maxRecordSize = 16 * 1024 * 1024;
@@ -263,6 +264,11 @@ async function execute(task: MediaTask, resume: boolean) {
       record.result = success(files);
       await persist(task);
     });
+    void recordMediaUsage({
+      cwd: record.cwd, taskId: record.taskId, mediaType: record.mediaType!, request: record.request!,
+      state: "succeeded", elapsedMs: record.updatedAt - record.createdAt,
+      fileCount: record.result?.data?.length ?? 0, nodeId: record.nodeId, canvasPath: record.canvasPath,
+    });
   } catch (cause) {
     try {
       await locked(task.key, async () => {
@@ -271,6 +277,11 @@ async function execute(task: MediaTask, resume: boolean) {
         const result = errorFromCause(cause);
         record.result = { ...result, code: result.code === 200 ? 500 : result.code, data: null };
         await persist(task);
+      });
+      if (record.state === "failed") void recordMediaUsage({
+        cwd: record.cwd, taskId: record.taskId, mediaType: record.mediaType!, request: record.request!,
+        state: "failed", elapsedMs: record.updatedAt - record.createdAt, fileCount: 0,
+        nodeId: record.nodeId, canvasPath: record.canvasPath, error: record.result?.message,
       });
     } catch (failure) { task.persistenceError = failure; console.error("保存媒体任务失败", failure); }
   } finally {
@@ -384,6 +395,11 @@ export async function cancel(cwd: string, taskIds: string[]) {
       task.record.result = error<GeneratedMedia[]>("生成已取消", null, 499);
       // 取消先落盘；包括尚未收到提交的 ID，防止乱序请求稍后创建付费任务。
       await persist(task, exclusive);
+      if (task.record.request && task.record.mediaType) void recordMediaUsage({
+        cwd, taskId, mediaType: task.record.mediaType, request: task.record.request, state: "cancelled",
+        elapsedMs: task.record.updatedAt - task.record.createdAt, fileCount: 0,
+        nodeId: task.record.nodeId, canvasPath: task.record.canvasPath,
+      });
     });
   }));
 }

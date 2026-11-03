@@ -5,6 +5,25 @@
         <el-input v-model="projectNameDraft" class="workspaceNameInput" :style="{ '--workspaceName': JSON.stringify(projectNameDraft || ' ') }" size="small" :title="directory" :disabled="!workspaceStore.project" aria-label="项目名称"
           @keydown.stop @keydown.enter="saveProjectName" @keydown.esc.prevent="projectNameDraft = workspaceName" @blur="saveProjectName" />
         <el-divider direction="vertical" />
+        <input ref="novelFileInput" type="file" accept=".txt,.md,.markdown,text/plain" class="hiddenFileInput" @change="onNovelFileSelected" />
+        <el-button text size="small" :disabled="!directory || importingNovel" :loading="importingNovel" title="导入小说并触发改编" aria-label="导入小说" @click="triggerNovelImport">
+          <icon-file-import :size="16" aria-hidden="true" />
+          <span class="menuLabel">导入小说</span>
+        </el-button>
+        <el-divider direction="vertical" />
+        <el-button text size="small" :disabled="!canvasReady" title="将选中文本节点中的分镜表转为视频节点" aria-label="分镜转视频节点" @click="storyboardToVideoNodes?.()">
+          <icon-video :size="16" aria-hidden="true" />
+          <span class="menuLabel">分镜转视频</span>
+        </el-button>
+        <el-button text size="small" :disabled="!canvasReady" title="将本集视频按镜号顺序合成为整集成片" aria-label="合成整集" @click="composeEpisode">
+          <icon-movie :size="16" aria-hidden="true" />
+          <span class="menuLabel">合成整集</span>
+        </el-button>
+        <el-button text size="small" :disabled="!directory" title="查看生成用量与费用估算" aria-label="生成用量" @click="usageVisible = true">
+          <icon-receipt :size="16" aria-hidden="true" />
+          <span class="menuLabel">用量</span>
+        </el-button>
+        <el-divider direction="vertical" />
         <el-popover v-model:visible="canvasListVisible" trigger="click" placement="bottom-start" :width="320" :showArrow="false" :disabled="!directory">
           <template #reference>
             <el-button class="canvasTrigger" text :loading="busy" :disabled="busy || !directory" aria-label="切换画布" :aria-expanded="canvasListVisible">
@@ -68,20 +87,22 @@
       </el-dropdown-menu>
     </template>
   </el-dropdown>
+  <usagePanel v-model="usageVisible" :directory="directory" />
 </template>
 
 <script setup lang="ts">
 import axios from "axios";
 import { locale, translate } from "@toonflow/i18n/vue";
-import { computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, watch, type ShallowRef } from "vue";
+import { computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, watch, type Ref, type ShallowRef } from "vue";
 import { Panel, useVueFlow, type FlowExportObject } from "@vue-flow/core";
 import { ElMessage, ElMessageBox, type DropdownInstance, type FilterNodeMethodFunction, type InputInstance, type LoadFunction, type TreeInstance } from "element-plus";
-import { IconVector, IconCheck, IconChevronDown, IconChevronUp, IconChevronRight, IconDots, IconFolder, IconFolderOpen, IconFolderPlus, IconPlus, IconSearch } from "@tabler/icons-vue";
+import { IconVector, IconCheck, IconChevronDown, IconChevronUp, IconChevronRight, IconDots, IconFileImport, IconFolder, IconFolderOpen, IconFolderPlus, IconMovie, IconPlus, IconReceipt, IconSearch, IconVideo } from "@tabler/icons-vue";
 import { useWorkspaceStore } from "@/stores/workspace";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 import { getCanvasAssetDirectories, isCanvasFile } from "@/pages/workspace/canvasFile";
 import { findRemainingCanvas } from "../canvasFiles";
 import { providerBalances, refreshProviderBalance } from "@/lib/providerBilling";
+import usagePanel from "./usagePanel.vue";
 
 const props = defineProps<{
   directory?: string;
@@ -104,10 +125,44 @@ function saveProjectName(event: Event) {
   projectNameDraft.value = workspaceName.value;
 }
 
+const novelFileInput = ref<HTMLInputElement>();
+const importingNovel = ref(false);
+function triggerNovelImport() {
+  novelFileInput.value?.click();
+}
+async function onNovelFileSelected(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  const targetDirectory = props.directory;
+  input.value = "";
+  if (!file || !targetDirectory) return;
+  importingNovel.value = true;
+  try {
+    const text = await file.text();
+    const path = `原文/${file.name}`;
+    const files = useWorkspaceFiles(targetDirectory);
+    await files.write(path, text);
+    ElMessage.success(`已导入小说：${file.name}`);
+    sendAgentMessage(`请读取工作区中的小说文件「${path}」，按照 v118workflow 的「来源与章节事件」阶段，按章节提取事件表并写入剧本画布，完成后展示覆盖范围和事件摘要，等待我确认。`);
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : "小说导入失败");
+  } finally {
+    importingNovel.value = false;
+  }
+}
+
+function composeEpisode() {
+  const episode = /第\s*\d+\s*集/.exec(activeCanvasName.value)?.[0] ?? "本集";
+  sendAgentMessage(`请读取当前画布的全部视频生成节点，按节点标签中的镜号或片段号排定顺序，核对每个节点的视频输出文件，然后按 v118workflow「整集成片合成」的配方执行：先用 ffprobe 读取各片段的分辨率、帧率、编码和时长并汇报不一致项；从本集分镜表台词生成 SRT 字幕；用 ffmpeg 按统一参数拼接并烧录字幕，输出到「交付/${episode}.mp4」，同目录保存同名 .srt；完成后回读输出文件核对总时长并播放核验。开始执行前先展示片段清单、顺序、参数差异和输出路径，等我确认后再运行。`);
+}
+
 type Canvas = { id: string; name: string; flow?: Pick<FlowExportObject, "nodes" | "edges" | "viewport"> };
 const canvases = inject<ShallowRef<Canvas[]>>("canvasList", shallowRef<Canvas[]>([]));
 const getRetainedNodes = inject<(id: string) => { id: string; data?: unknown }[]>("canvasAssetNodes", () => []);
 const performFileAction = inject<(directory: string, action: "copy" | "rename" | "move" | "delete", path: string, target?: string, entryType?: "canvas" | "directory") => Promise<void>>("performWorkspaceFileAction");
+const sendAgentMessage = inject<(text: string) => void>("sendAgentMessage", () => {});
+const storyboardToVideoNodes = inject<() => void>("storyboardToVideoNodes");
+const canvasReady = inject<Ref<boolean>>("canvasReady", ref(false));
 const boundCanvas = shallowRef<Canvas>();
 const activeCanvasId = defineModel<string>("canvasId", { default: "" });
 watch(canvases, () => {
@@ -116,6 +171,7 @@ watch(canvases, () => {
 const canvasListVisible = ref(false);
 const activeCanvasName = computed(() => canvases.value.find(canvas => canvas.id === activeCanvasId.value)?.name || translate("选择画布"));
 const busy = ref(false);
+const usageVisible = ref(false);
 const initialized = ref(false);
 const loadError = ref("");
 const editingId = ref<string | null>(null);
@@ -811,6 +867,14 @@ defineExpose({ getCanvases, peekCanvases, initialized, addCanvas, switchCanvas, 
 </script>
 
 <style lang="scss" scoped>
+.hiddenFileInput {
+  display: none;
+}
+
+.menuLabel {
+  margin-left: 4px;
+}
+
 .canvasMenuPanel.vue-flow__panel {
   left: 0;
   display: flex;

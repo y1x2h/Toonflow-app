@@ -6,6 +6,7 @@ import { buildSystemPrompt } from "@/agent/runtime/prompt";
 import { loadAgentSkills } from "@/agent/skills";
 import { resolveWorkspacePath } from "@/utils/workspace/files";
 import { isMemoryEnabled, readDocument } from "@/utils/personalization";
+import { readProjectMemory } from "@/utils/projectMemory";
 import conf from "@/utils/conf";
 import { getRuntimePlatform } from "@/lib/platform";
 
@@ -18,7 +19,11 @@ export async function createAgentResources(cwd: string, tools: ToolDefinition[],
     if (error.code === "ENOENT") return "";
     throw new Error(t`读取工作区 AGENTS.md 失败：${error.message}`, { cause: error });
   });
-  const [globalAgents, memory] = await Promise.all([readDocument("agents"), isMemoryEnabled() ? readDocument("memory") : { content: "" }]);
+  const [globalAgents, memory, projectMemory] = await Promise.all([
+    readDocument("agents"),
+    isMemoryEnabled() ? readDocument("memory") : { content: "" },
+    isMemoryEnabled() ? readProjectMemory(cwd) : { content: "" },
+  ]);
   const skills = loadAgentSkills(cwd);
   const sdkSkills = tools.some(tool => tool.name === "skillOperator")
     ? { ...skills, skills: skills.skills.map(skill => ({ ...skill, disableModelInvocation: true })) }
@@ -41,6 +46,7 @@ export async function createAgentResources(cwd: string, tools: ToolDefinition[],
     appendSystemPrompt: [
       globalAgents.content.trim() ? `## 全局协作规范（AGENTS.md）\n${globalAgents.content}` : "",
       memory.content.trim() ? `## 全局长期记忆\n以下是跨对话保存的偏好与事实，使用前核对适用项目，以用户本轮要求为准。\n<global_memory>\n${memory.content}\n</global_memory>` : "",
+      projectMemory.content.trim() ? `## 项目长期记忆\n以下是仅适用于当前工作区的设定与制作决策；与用户本轮要求冲突时以本轮要求为准。\n<project_memory>\n${projectMemory.content}\n</project_memory>` : "",
     ].filter(Boolean),
   });
   await resourceLoader.reload();

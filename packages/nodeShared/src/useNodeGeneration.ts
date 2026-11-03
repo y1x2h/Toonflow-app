@@ -6,6 +6,14 @@ import type { NodeAudioRequest, NodeImageRequest, NodeMediaResult, NodeMediaTask
 import type { NodeOutputs } from "@toonflow/nodes-scaffold/values";
 import { showNodeError } from "./showNodeError";
 
+export type NodeGenerationProvenance = {
+  basis: string;
+  at: number;
+  providerId: string;
+  modelId: string;
+  taskId: string;
+};
+
 export type NodeGenerationTask = {
   taskId: string;
   directory: string;
@@ -19,18 +27,32 @@ export type NodeGenerationTask = {
   providerData?: unknown;
   recoveryData?: unknown;
   applied?: boolean;
+  basis?: string;
 };
 
 type GenerationOptions = {
   ai: ReturnType<typeof useNodeAi>;
   recover?: (results: NodeMediaResult[], task: NodeGenerationTask, signal: AbortSignal) => Promise<NodeMediaResult[]>;
+  basis?: () => string;
 };
+
+export function hashBasis(value: string) {
+  // ACT: 非加密短哈希，仅用于判断生成依据是否变化；碰撞最多导致少提示一次过期。
+  let first = 0xdeadbeef;
+  let second = 0x41c6ce57;
+  for (let index = 0; index < value.length; index++) {
+    const code = value.charCodeAt(index);
+    first = Math.imul(first ^ code, 2654435761);
+    second = Math.imul(second ^ code, 1597334677);
+  }
+  return `${(first >>> 0).toString(16).padStart(8, "0")}${(second >>> 0).toString(16).padStart(8, "0")}`;
+}
 
 export function useNodeGeneration(outputs: Readonly<Ref<NodeOutputs>>, cancel: () => void, options?: GenerationOptions) {
   const { id, node } = useNode();
   const { findNode } = useVueFlow();
   const getPersistence = useNodePersistence();
-  const savedData = computed(() => node.data as { mediaTask?: NodeGenerationTask });
+  const savedData = computed(() => node.data as { mediaTask?: NodeGenerationTask; provenance?: NodeGenerationProvenance });
   const lifetime = new AbortController();
   let executionController: AbortController | undefined;
   let recoveryController: AbortController | undefined;
@@ -39,6 +61,12 @@ export function useNodeGeneration(outputs: Readonly<Ref<NodeOutputs>>, cancel: (
   const status = ref<"idle" | "running" | "succeeded" | "failed">("idle");
   const error = ref("");
   const cancelling = ref(false);
+  const provenance = computed(() => savedData.value.provenance);
+  const isStale = computed(() => {
+    const saved = savedData.value.provenance;
+    if (!saved || !options?.basis) return false;
+    return saved.basis !== hashBasis(options.basis());
+  });
   const generating = computed(() => status.value === "running");
   const pendingRecovery = computed(() => !generating.value && needsRecovery());
   const getStatus = () => ({ status: status.value, outputs: outputs.value, ...(error.value ? { error: error.value } : {}),
@@ -107,6 +135,7 @@ export function useNodeGeneration(outputs: Readonly<Ref<NodeOutputs>>, cancel: (
     let task: NodeGenerationTask = {
       taskId: crypto.randomUUID(), directory: context.directory, canvasPath: context.canvasPath, nodeId: id,
       mediaType, providerId: input.providerId, modelId: input.modelId, state: "submitting",
+      ...(options.basis ? { basis: hashBasis(options.basis()) } : {}),
       ...(recoveryData === undefined ? {} : { recoveryData: JSON.parse(JSON.stringify(recoveryData)) }),
     };
     savedData.value.mediaTask = task;
@@ -143,9 +172,17 @@ export function useNodeGeneration(outputs: Readonly<Ref<NodeOutputs>>, cancel: (
     if (!context) throw new Error("画布已关闭，生成结果将在重新打开后恢复");
     checkTask(task, context);
     const applied = task.applied;
+    const previousProvenance = savedData.value.provenance;
     task.applied = true;
+    if (task.basis) savedData.value.provenance = {
+      basis: task.basis, at: Date.now(), providerId: task.providerId, modelId: task.modelId, taskId: task.taskId,
+    };
     try { await context.save(signal); }
-    catch (error) { task.applied = applied; throw error; }
+    catch (error) {
+      task.applied = applied;
+      savedData.value.provenance = previousProvenance;
+      throw error;
+    }
   }
 
   async function execute<T>(action: () => Promise<T>): Promise<T> {
@@ -240,5 +277,5 @@ export function useNodeGeneration(outputs: Readonly<Ref<NodeOutputs>>, cancel: (
   }, { deep: true, flush: "sync" });
   onScopeDispose(() => lifetime.abort());
 
-  return { generating, pendingRecovery, cancelling, run, generate, resume, cancel: cancelGeneration };
+  return { generating, pendingRecovery, cancelling, provenance, isStale, run, generate, resume, cancel: cancelGeneration };
 }

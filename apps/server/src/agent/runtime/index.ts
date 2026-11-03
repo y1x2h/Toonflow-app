@@ -18,6 +18,8 @@ import { configureAgentDelivery } from "@/agent/runtime/delivery";
 import { getAgentImageReference, getOffloadedImageText, readAgentImage } from "@/agent/runtime/imageAttachments";
 import { createSubAgentTool } from "@/agent/tools/subAgent";
 import { createMemoryTool } from "@/agent/tools/memory";
+import { createUsageTool } from "@/agent/tools/usage";
+import { createTimelineTool } from "@/agent/tools/timeline";
 import { createReportTool } from "@/agent/tools/report";
 import { agentMessageContent, createAgentTeamTools } from "@/agent/tools/agentTeam";
 import { runDelegatedAgent } from "@/agent/runtime/delegation";
@@ -172,8 +174,14 @@ export async function run(
     unregister = registerAgentSession(history.getSessionFile()!, active);
     if (!runId) unregisterRun = registerAgentRun({ runId: active.runId, directory: Promise.resolve(cwd), abort: active.abort, finished: finished.promise });
     const tools = await createAgentTools(cwd, canvas, question);
+    const usageTool = createUsageTool(cwd);
+    if (tools.some(tool => tool.name === usageTool.name)) throw new Error("工具名称 mediaUsage 已被其他工具占用");
+    tools.push(usageTool);
+    const timelineTool = createTimelineTool(cwd);
+    if (tools.some(tool => tool.name === timelineTool.name)) throw new Error("工具名称 timeline 已被其他工具占用");
+    tools.push(timelineTool);
     if (isMemoryEnabled()) {
-      const memoryTool = createMemoryTool();
+      const memoryTool = createMemoryTool(cwd);
       if (tools.some(tool => tool.name === memoryTool.name)) throw new Error("工具名称 memory 已被内置全局记忆工具占用");
       tools.push(memoryTool);
     }

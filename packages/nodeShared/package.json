@@ -19,7 +19,8 @@
     "./useNodeGeneration": "./src/useNodeGeneration.ts",
     "./useModelForm": "./src/useModelForm.ts",
     "./useAudioTranscription": "./src/useAudioTranscription.ts",
-    "./groupNodeModels": "./src/groupNodeModels.ts"
+    "./groupNodeModels": "./src/groupNodeModels.ts",
+    "./confirmGeneration": "./src/confirmGeneration.ts"
   },
   "scripts": {
     "typecheck": "vue-tsc --noEmit"

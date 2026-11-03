@@ -99,7 +99,7 @@
 - **保留国风赛博的场景四方向资料。** 该风格的 `art_prompt/art_scene.md:95–117,150–151` 与 `art_scene_derivative.md:124–129,173–174` 要求同中心点前/右/后/左的 2×2 设定，基础与衍生都适用；其余 10 种画风为单场景图。实际比例服从当前模型，衍生沿用父图视点高度，不把旧衍生文档固定 1.6 米覆盖高空父图；四格仅用于资产资料，不是分镜布局。
 - **提示词模板不等于工具协议。** 图像英文 JSON、视频旧式引用标记属于历史内容模板，转换为当前节点提示词和真实媒体引用；不把模板字段当节点配置，不把旧图片张数、视频时长或“不支持某动作”的假设当作当前模型事实。
 - **模型由真实能力决定。** 旧视频提示词有模型绑定、Wan、Seedance、通用首尾帧和多参分支，并非强制 Seedance；不套入当前其他 workflow 的默认模型。
-- **不虚构成片能力。** 旧 README 提及拼接导出，但已核对制作路由不足以证明有对应通用接口；当前只通过实际可用工具合成，或如实交付有序片段及清单。
+- **成片能力以实际工具为准。** 旧 README 提及拼接导出，制作路由不足以证明有对应通用接口；当前通过宿主 `timeline` 工具写时间线、渲染与导出剪映草稿，用 `ffprobe` 核验，缺少片段或核验未通过时如实交付有序片段及清单。
 
 ## 当前执行契约来源
 
@@ -108,6 +108,7 @@
 - `packages/tools/canvas/src/runtime.ts`：画布、节点、连线工具参数。
 - `apps/web/src/pages/workspace/panels/canvas/useCanvasTools.ts`、`canvasHost.vue`、`components/canvasMenu.vue`：本轮上下文、画布切换与文件树操作协调。
 - `packages/tools/workspace/src/index.ts`：内置工作区文件工具范围。
+- `packages/tools/ffmpeg/src/index.ts`：`ffmpeg`、`ffprobe` 工具的参数与执行契约，整集成片合成的实际能力来源。
 - `packages/nodes/videoGenerationNode/src/index.vue`：通过节点 `getConfig` 查询当前模型能力。
 - `packages/nodes/textNode/src/index.vue`、`imageNode/src/index.vue`、`imageGenerationNode/src/index.vue`、`videoGenerationNode/src/index.vue`：节点公开函数和输出。
 - `apps/server/src/agent/assets.ts`、`apps/server/src/utils/assets/index.ts`：全局资产导入与工作区路径。

@@ -141,6 +141,8 @@ async function onNovelFileSelected(event: Event) {
     const text = await file.text();
     const path = `原文/${file.name}`;
     const files = useWorkspaceFiles(targetDirectory);
+    const { entries } = await files.list();
+    if (!entries.some(entry => entry.name === "原文" && entry.type === "directory")) await files.mkdir("原文");
     await files.write(path, text);
     ElMessage.success(`已导入小说：${file.name}`);
     sendAgentMessage(`请读取工作区中的小说文件「${path}」，按照 v118workflow 的「来源与章节事件」阶段，按章节提取事件表并写入剧本画布，完成后展示覆盖范围和事件摘要，等待我确认。`);

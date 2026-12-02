@@ -1,4 +1,4 @@
-import { t } from "@/lib/i18n";
+import { t, translateError } from "@/lib/i18n";
 import { listMediaModels, generateMedia } from "@/utils/media/generation";
 import { createWorkspaceFfmpeg, executeWorkspaceFfmpeg } from "@/utils/ffmpeg";
 import { createBrowserContext } from "@/utils/browser";
@@ -12,17 +12,24 @@ import {
   defineTool, createReadToolDefinition, createWriteToolDefinition, createEditToolDefinition, createLsToolDefinition,
   detectSupportedImageMimeTypeFromFile, type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
-import type { CanvasContext, QuestionContext, ToolContext, ToolFiles } from "@toonflow/tools-scaffold/runtime";
+import type { CanvasContext, QuestionContext, ToolContext, ToolFiles, MediaGenerationRequest } from "@toonflow/tools-scaffold/runtime";
 import { asrRequestSchema } from "@toonflow/tools-scaffold/runtime";
 import conf from "@/utils/conf";
 import { isWithin, resolveWorkspacePath, writeWorkspaceFile, renameWorkspaceFile, removeWorkspaceFile, lockWorkspaceFiles, protectWorkspaceRoot } from "@/utils/workspace/files";
 import { listTools, loadTool, validateToolConfig } from "@/utils/plugins/tools";
+import { listNodeServerTools, loadNodeServerTool } from "@/utils/plugins/nodes";
+import { createPluginModelContext } from "@/utils/plugins/modelContext";
 import { createSkillContext } from "@/agent/skills";
 import { createAssetContext } from "@/agent/assets";
 import { readDocument } from "@/utils/documents";
 import { createMcpAgentTools } from "@/utils/mcp/servers";
+import { createPluginMarketTools } from "./pluginMarket";
+import { currentIdentity } from "@/utils/multiTenant/context";
+import { modelGateway, requireDirectModelAccess } from "@/utils/multiTenant/gateway";
+import * as mediaTasks from "@/utils/media/tasks";
 
 export function createAgentToolContext(cwd: string, config: Record<string, unknown> = {}, canvas?: CanvasContext, question?: QuestionContext, workspaceAvailable = true): ToolContext {
+  const actor = currentIdentity();
   const sourceCanvas = canvas;
   if (sourceCanvas) {
     canvas = {
@@ -43,6 +50,15 @@ export function createAgentToolContext(cwd: string, config: Record<string, unkno
   }
   const skillsDirectory = join(dirname(conf.path), "skills");
   const requireWorkspace = () => { if (!workspaceAvailable) throw new Error("此对话未提供工作目录，无法使用文件或媒体操作"); };
+  async function generate(mediaType: "image" | "video" | "audio", request: MediaGenerationRequest, signal?: AbortSignal) {
+    requireWorkspace();
+    signal?.throwIfAborted();
+    if (!modelGateway.enabled()) return generateMedia(cwd, mediaType, request, signal);
+    if (!actor) throw Object.assign(new Error("请先登录 Toonflow"), { status: 401 });
+    const taskId = crypto.randomUUID();
+    await mediaTasks.start(cwd, taskId, mediaType, request, {}, actor);
+    return mediaTasks.wait(cwd, taskId, actor, signal);
+  }
   const resolvePath = async (path: string, readOnly = false) => {
     requireWorkspace();
     const absolute = resolve(cwd, path);
@@ -108,7 +124,8 @@ export function createAgentToolContext(cwd: string, config: Record<string, unkno
     }),
   };
   return {
-    cwd, config, files, resolvePath, writeFile: files.writeFile, canvas, question,
+    cwd, config, files, resolvePath, writeFile: files.writeFile, canvas, question, requireDirectModelAccess,
+    model: createPluginModelContext(),
     skills: workspaceAvailable ? createSkillContext(cwd) : undefined, assets: workspaceAvailable ? createAssetContext(cwd) : undefined,
     browser: createBrowserContext(cwd),
     // ACT: OHOS 使用禁用 WASM 的嵌入式 Node，无法启动当前沙盒子进程。
@@ -130,9 +147,9 @@ export function createAgentToolContext(cwd: string, config: Record<string, unkno
     executeFfmpeg: (request, emit, signal) => { requireWorkspace(); return executeWorkspaceFfmpeg(cwd, request, emit, signal); },
     media: workspaceAvailable ? {
       listModels: listMediaModels,
-      generateImage: (request, signal) => generateMedia(cwd, "image", request, signal),
-      generateVideo: (request, signal) => generateMedia(cwd, "video", request, signal),
-      generateAudio: (request, signal) => generateMedia(cwd, "audio", request, signal),
+      generateImage: (request, signal) => generate("image", request, signal),
+      generateVideo: (request, signal) => generate("video", request, signal),
+      generateAudio: (request, signal) => generate("audio", request, signal),
     } : undefined,
     sdk: {
       defineTool, createWriteToolDefinition, createEditToolDefinition, createLsToolDefinition,
@@ -154,28 +171,44 @@ export function createAgentToolContext(cwd: string, config: Record<string, unkno
 }
 
 export async function createAgentTools(cwd: string, canvas?: CanvasContext, question?: QuestionContext, includeMcp = true): Promise<ToolDefinition[]> {
-  const tools: ToolDefinition[] = [];
-  const names = new Set<string>();
+  const tools = createPluginMarketTools(question);
+  // 记录工具来源：重名时报出两个插件，例如旧版 word3dMap 节点与内置白模预演都提供 kilnPrepare。
+  const names = new Map(tools.map(tool => [tool.name, "Toonflow"]));
   const context = createAgentToolContext(cwd, {}, canvas, question);
-  for (const item of await listTools()) {
-    if (!item.enabled) continue;
-    if (item.loadError) throw new Error(`${item.displayName}：${item.loadError}`);
-    const { plugin, metadata } = await loadTool(item.name);
-    const config = validateToolConfig(plugin, item.config);
-    const definitions = await plugin.createTools({ ...context, config });
+  function appendTools(definitions: ToolDefinition[], prompt: string, label: string) {
     for (const tool of definitions) {
-      if (!tool.name || typeof tool.execute !== "function") throw new Error(t`${item.displayName} 返回了无效的工具`);
-      if (names.has(tool.name)) throw new Error(t`工具名称重复：${tool.name}`);
-      names.add(tool.name);
-      tools.push({
-        ...tool,
-        promptGuidelines: [
-          ...(metadata.prompt ? [metadata.prompt] : []),
-          ...(tool.promptGuidelines ?? []),
-        ],
-      });
+      if (!tool.name || typeof tool.execute !== "function") throw new Error(t`${label} 返回了无效的工具`);
+      const owner = names.get(tool.name);
+      const duplicate = `${tool.name} ("${owner}", "${label}")`;
+      if (owner) throw new Error(t`工具名称重复：${duplicate}`);
+      names.set(tool.name, label);
+      tools.push({ ...tool, promptGuidelines: [...(prompt ? [prompt] : []), ...(tool.promptGuidelines ?? [])] });
     }
   }
-  if (includeMcp) tools.push(...await createMcpAgentTools());
+  // 第三方插件的原始异常（如 Invalid URL）不带来源，补上插件名称再抛出，便于用户定位后禁用或修复。
+  async function appendPluginTools(label: string, load: () => Promise<{ definitions: ToolDefinition[]; prompt?: string }>) {
+    let result: { definitions: ToolDefinition[]; prompt?: string };
+    try { result = await load(); }
+    catch (error) { throw new Error(`${label}：${translateError(error)}`, { cause: error }); }
+    appendTools(result.definitions, result.prompt ?? "", label);
+  }
+  const nodeServices = await listNodeServerTools();
+  for (const item of nodeServices) {
+    await appendPluginTools(item.displayName, async () => {
+      const { plugin, metadata, config } = await loadNodeServerTool(item.name);
+      return { definitions: await plugin.createTools({ ...context, config }), prompt: metadata.prompt };
+    });
+  }
+  for (const item of await listTools()) {
+    if (nodeServices.some(node => node.name === item.name)) continue;
+    if (!item.enabled) continue;
+    if (item.loadError) throw new Error(`${item.displayName}：${item.loadError}`);
+    await appendPluginTools(item.displayName, async () => {
+      const { plugin, metadata } = await loadTool(item.name);
+      const config = validateToolConfig(plugin, item.config);
+      return { definitions: await plugin.createTools({ ...context, config }), prompt: metadata.prompt };
+    });
+  }
+  if (includeMcp) appendTools(await createMcpAgentTools(), "", "MCP");
   return tools;
 }

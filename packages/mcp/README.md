@@ -103,12 +103,14 @@ URI 结构为 `toonflow://skills/<技能名称编码>/<技能内文件路径分�
 
 ```json
 {
-  "target": { "connectionId": "连接 ID", "directory": "工作区绝对路径", "canvasId": "当前画布 ID" },
+  "target": { "connectionId": "连接 ID", "directory": "工作区绝对路径", "canvasId": "目标画布 ID" },
   "args": { "工具原有参数": "值" }
 }
 ```
 
-`target` 及其字段可选，操作画布时建议明确传入 `connectionId`、`directory` 和 `canvasId`，避免用户手动切换画布后旧命令作用于新画布。切换项目或画布成功后重新读取状态，更新目标 ID。
+`target` 及其字段可选，操作画布时建议明确传入 `connectionId`、`directory` 和 `canvasId`。画布工具可用 `target.canvasId` 或 `args.canvasId` 指定工作区内的画布文件路径，例如 `画布1.json`，无需切换当前显示画布；两者同时填写时必须一致。未指定时使用调用开始时的当前画布。同一页面的不同画布可以并行控制，同一画布的命令按顺序执行；新增、切换、重命名画布及应用界面操作仍与其他控制命令互斥。`switchCanvas` 的 `args.canvasId` 表示切换目的地，不要求与 `target.canvasId` 一致。普通应用工具中的 `target.canvasId` 仍用于校验当前画布；切换项目或重命名后重新读取状态，更新目标 ID。
+
+`runAgent` 的 `target.canvasId` 指定本轮初始画布；内置 Agent 可在后续画布工具的 `args.canvasId` 中选择其他画布，界面无需跟随。`getAppState` 中的 `canvasIds` 列出页面已加载的画布，包含后台画布；这些画布同样禁止通过原始文件写入或移动覆盖。
 
 画布工具与内置 Agent 共用已有实现。`getCanvas` 默认返回概览，按需附带分页的画布列表或节点类型；`findCanvasNodes` 筛选定位节点，`getCanvasNodes` 按 ID 和字段读取详情，`getCanvasEdges` 分页查询局部连接，`getNodeTools` 查询目标节点完整函数 schema，再通过 `nodeTools` 调用。每次读取限制为 64 KiB，使用 `hasMore/nextCursor` 续读，空结果也可能仍需扫描；大节点字段可通过 `path` 和 `textOffset/textLimit` 或 `valueOffset/valueLimit` 分段读取。全图任务按批推进并保留摘要和游标，不注入全量节点函数。插件禁用、目标不匹配、连接断开时返回明确错误。
 
@@ -123,6 +125,10 @@ URI 结构为 `toonflow://skills/<技能名称编码>/<技能内文件路径分�
 | 文档编辑 | 先 `getDocument` 取得 `text`，再 `writeDocument` 传入新 `text` 和原文 `expectedText`；原文不匹配时拒绝写入。已打开的画布和文档拒绝通过原始文件操作修改，应使用对应界面工具。 |
 
 管理结果中的供应商密钥等敏感字段显示为 `[REDACTED]`。不要将读到的脱敏对象整体回写；按操作 schema 提交需要修改的字段，必须提供密钥时填写真实值。
+
+已登录 Toonflow 账号后，`searchPluginMarket` 可按关键词和类型搜索插件，无需打开工作区。调用 `installMarketPlugin` 时传入搜索结果的 `args.id`，用户在指定的本机页面确认后才会下载。通过 `appOperation` 安装节点、工具、技能或添加媒体供应商也会请求确认。
+
+安装并启用开发工具后，MCP 在 `tools/list` 中提供 `developPlugin`。本机 HTTP 或 stdio 客户端可直接用 `guide` 读取 SDK 指南，用 `build` 和显式的 `target.directory` 构建该工作区内的插件。远程开发调用需要连接已打开的本机工作区页面。安装与上传都在工作区界面中确认或提交。
 
 ## 宿主接入
 

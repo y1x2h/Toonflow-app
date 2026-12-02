@@ -1,5 +1,6 @@
 import { ElMessageBox } from "element-plus";
 import type { NodeMediaPrice, NodeMediaPriceRequest } from "@toonflow/nodes-scaffold/nodeAi";
+import { sumMediaPrices } from "./useMediaPrice";
 
 type MediaPriceAi = {
   getMediaPrice: (input: NodeMediaPriceRequest) => Promise<NodeMediaPrice | null>;
@@ -24,13 +25,14 @@ const mediaTypeLabel: Record<GenerationPreview["mediaType"], string> = {
 export async function buildGenerationPreview(
   base: Omit<GenerationPreview, "price">,
   ai: MediaPriceAi,
-  priceRequest: NodeMediaPriceRequest,
+  priceRequest: NodeMediaPriceRequest | NodeMediaPriceRequest[],
 ): Promise<GenerationPreview> {
   let price: string | undefined;
   if (base.supportsPrice) {
+    const requests = Array.isArray(priceRequest) ? priceRequest : [priceRequest];
     try {
       const result = await Promise.race([
-        ai.getMediaPrice(priceRequest),
+        Promise.all(requests.map(request => ai.getMediaPrice(request))).then(sumMediaPrices),
         new Promise<NodeMediaPrice | null>(resolve => setTimeout(() => resolve(null), 3000)),
       ]);
       price = result?.price;

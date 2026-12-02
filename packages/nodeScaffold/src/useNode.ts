@@ -6,8 +6,10 @@ import { useNodeEvent } from "./nodeEvent";
 import { nodeTools } from "./nodeTools";
 import { useNodeFiles } from "./workspaceFiles";
 import { useNodeAi } from "./nodeAi";
+import { useNodeModel } from "./nodeModel";
 import { useNodeFfmpeg } from "./nodeFfmpeg";
 import { useNodeAsr } from "./nodeAsr";
+import { useNodeServer } from "./nodeServer";
 import { useNodePreviewReady } from "./useNodePreviewReady";
 import type { NodeDocumentContext } from "./nodeDocument";
 
@@ -16,6 +18,7 @@ export type NodeOptions<T extends NodeOutputs = NodeOutputs> = {
   icon?: Component;
   handles?: NodeHandle[];
   outputs?: T;
+  onModelsChanged?: () => unknown;
 };
 
 export function useNode<T extends NodeOutputs = NodeOutputs>(options: NodeOptions<T> = {}) {
@@ -42,7 +45,7 @@ export function useNode<T extends NodeOutputs = NodeOutputs>(options: NodeOption
     outputs: outputs.value,
   }));
   const nodeEvent = useNodeEvent();
-  const { getWorkspaceFiles, uploadFile, removeNodeFiles, useFileUrl } = useNodeFiles();
+  const { getWorkspaceFiles, uploadFile, removeNodeFiles, useFileUrl, pickAsset, pickAssets } = useNodeFiles();
 
   return {
     id,
@@ -54,14 +57,18 @@ export function useNode<T extends NodeOutputs = NodeOutputs>(options: NodeOption
     outputs,
     nodeEvent,
     nodeTools,
-    ai: useNodeAi(),
+    ai: useNodeAi({ onModelsChanged: options.onModelsChanged }),
+    model: useNodeModel(),
     ffmpeg: useNodeFfmpeg(),
     asr: useNodeAsr(),
+    server: useNodeServer(),
     files: {
       getWorkspaceFiles,
       useFileUrl,
       uploadFile: (file: File) => uploadFile(id, file),
       removeNodeFiles: () => removeNodeFiles(id),
+      pickAsset: pickAsset && ((kind: "image" | "video" | "audio") => pickAsset(id, kind)),
+      pickAssets: pickAssets && ((accept: string, multiple?: boolean, signal?: AbortSignal) => pickAssets(id, accept, multiple, signal)),
     },
     updateNodeInternals: () => {
       if (!documentContext?.targets.has(id)) updateNodeInternals([id]);

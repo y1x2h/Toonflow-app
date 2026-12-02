@@ -154,7 +154,7 @@ async function addProvider() {
       apiKey,
       apiUrl: "apiUrl" in provider ? provider.apiUrl : "",
       protocol: "protocol" in provider ? provider.protocol : "",
-      models: models.value.map(model => ({ ...model })),
+      models: models.value.map(({ id, label, contextWindow, maxOutputTokens, reasoningEfforts }) => ({ id, label, contextWindow, maxOutputTokens, reasoningEfforts })),
     };
     await saveSettings(settings => {
       const existing = settings.customProviders;

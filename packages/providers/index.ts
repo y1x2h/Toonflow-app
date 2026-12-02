@@ -1,6 +1,12 @@
 /// <reference path="./types.d.ts" />
 
 import deepSeek from "./src/language/deepSeek";
+import openAi from "./src/language/openAi";
+import glm from "./src/language/glm";
+import anthropic from "./src/language/anthropic";
+import moonshot from "./src/language/moonshot";
+import qwen from "./src/language/qwen";
+import xAi from "./src/language/xAi";
 import apiMart from "./src/media/apiMart";
 import metaso from "./src/media/metaso";
 import compshare from "./src/media/compshare";
@@ -15,5 +21,5 @@ export type ProviderTaskData = Parameters<NonNullable<ProviderContext["saveTaskD
 export type AudioConvertOptions = Parameters<ProviderTools["audio"]["convert"]>[1];
 export type { FfmpegFactory, FfmpegCommand } from "@toonflow/ffmpeg/types";
 
-export const languageProviders = [deepSeek] as const;
+export const languageProviders = [deepSeek, openAi, glm, anthropic, moonshot, qwen, xAi] as const;
 export const mediaProviders = [apiMart, metaso, compshare] as const;

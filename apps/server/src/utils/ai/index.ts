@@ -118,7 +118,8 @@ export function getConfiguredModel(providerId: string, modelId: string) {
   const model = provider.models.find(item => item.id === modelId);
   if (!model) throw Object.assign(new Error("所选模型不存在，请重新选择"), { status: 400 });
   const baseUrl = new URL(provider.apiUrl);
-  if (baseUrl.pathname === "/") baseUrl.pathname = "/v1";
+  // ACT: Anthropic SDK 自行拼接 /v1/messages，baseUrl 不能补 /v1；OpenAI 系 SDK 需要 /v1。
+  if (baseUrl.pathname === "/" && provider.protocol !== "anthropic-messages") baseUrl.pathname = "/v1";
   const limits = getModelLimits(providerId, model);
   return { provider, model: { ...model, ...getModelReasoning(providerId, model, provider.protocol), contextWindow: limits.contextWindow, maxOutputTokens: limits.maxTokens }, baseUrl: baseUrl.href.replace(/\/+$/, "") };
 }

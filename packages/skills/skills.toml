@@ -13,11 +13,12 @@ path = "v118workflow/SKILL.md"
 displayName = "v1.1.8 分集制作流程"
 priority = 10
 productionGroup = "episodeProduction"
-summary = "从小说或定稿剧本起，逐阶段产出剧本、资产、分镜、图片与视频，每步回读并确认。"
+summary = "从小说或定稿剧本起，经 15 类题材卡与编剧、分集、分镜、审片方法，逐阶段产出剧本、资产、分镜、图片与视频，每步回读并确认。"
 useWhen = [
   "导入现成小说后改编拆分剧本与分镜",
   "需要完整分集链路和逐阶段确认记录",
   "复用 v1.1.8 编剧与制作方法",
+  "需要跨镜连续性锁、分镜工艺、审片标准或多模型视频方言",
 ]
 doNotUseWhen = [
   "只讨论或编辑技能本身",
@@ -29,12 +30,43 @@ references = [
   "v118workflow/references/storyboardTable.md",
   "v118workflow/references/storyboardPanel.md",
   "v118workflow/references/videoProduction.md",
+  "v118workflow/references/videoReview.md",
+  "v118workflow/references/genrePlaybook.md",
+  "v118workflow/references/knowledge/episodeDesign.md",
+  "v118workflow/references/knowledge/dialogueCraft.md",
+  "v118workflow/references/knowledge/storyboardCraft.md",
+  "v118workflow/references/knowledge/comicAndFightCraft.md",
+  "v118workflow/references/knowledge/imageRecipe.md",
+  "v118workflow/references/knowledge/characterSheetCraft.md",
+  "v118workflow/references/knowledge/promptPatternLibrary.md",
+  "v118workflow/references/knowledge/emotionPerformanceCraft.md",
+  "v118workflow/references/knowledge/genreTypingRoute.md",
+  "v118workflow/references/knowledge/adaptationFidelity.md",
+  "v118workflow/references/knowledge/sceneCraft.md",
+  "v118workflow/references/knowledge/productionSheetRecipes.md",
+  "v118workflow/references/knowledge/voiceDirection.md",
+  "v118workflow/references/knowledge/videoMotionCraft.md",
+  "v118workflow/references/knowledge/videoDelivery.md",
+  "v118workflow/references/knowledge/modelDialects/minimaxH3.md",
+  "v118workflow/references/knowledge/modelDialects/wan3.md",
+  "v118workflow/references/knowledge/modelDialects/seedance25.md",
 ]
 genrePacks = [
   "v118workflow/references/genrePacks/periodPalace.md",
   "v118workflow/references/genrePacks/urbanRebirth.md",
   "v118workflow/references/genrePacks/xianxiaCultivation.md",
   "v118workflow/references/genrePacks/mysteryInvestigation.md",
+  "v118workflow/references/genrePacks/actionTask.md",
+  "v118workflow/references/genrePacks/revengeFaceSlap.md",
+  "v118workflow/references/genrePacks/wealthyMarriage.md",
+  "v118workflow/references/genrePacks/familyRelations.md",
+  "v118workflow/references/genrePacks/underdogRise.md",
+  "v118workflow/references/genrePacks/reconciliation.md",
+  "v118workflow/references/genrePacks/parentageSecret.md",
+  "v118workflow/references/genrePacks/identityMismatch.md",
+  "v118workflow/references/genrePacks/sliceOfLife.md",
+  "v118workflow/references/genrePacks/systemFlow.md",
+  "v118workflow/references/genrePacks/workplaceComedy.md",
 ]
 
 [[skills]]

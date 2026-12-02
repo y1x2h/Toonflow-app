@@ -1,8 +1,8 @@
 ---
 name: v118workflow
-description: 融合 Toonflow v1.1.8 的编剧方法、12 类叙事技法、11 种美术风格及资产、分镜、图像和视频提示词知识，将小说或剧本逐阶段制作并确认。统一维护剧本画布、资产画布和每集制作画布；用于旧版流程复现、分集制作或续作，讨论或编辑技能本身时不启动制作。
+description: 融合 Toonflow v1.1.8 的编剧方法、15 类题材卡、12 类叙事技法、11 种美术风格，以及分镜、图像、视频提示词、跨镜连续性锁与审片方法，将小说或剧本逐阶段制作并确认。统一维护剧本画布、资产画布和每集制作画布；用于旧版流程复现、分集制作或续作，讨论或编辑技能本身时不启动制作。
 metadata:
-  version: "1.1.0"
+  version: "1.4.0"
   displayName: v1.1.8 分集制作流程
   author: Toonflow
   github: https://github.com/HBAI-Ltd/Toonflow-app
@@ -52,8 +52,8 @@ metadata:
 | 0 | [项目初始化](references/projectSetup.md) | 剧本画布：项目配置、范围、文件夹与画布索引 |
 | 1 | [来源与章节事件](references/sourceEvents.md) | 剧本画布：实际章节与事件表；确认来源覆盖与事实 |
 | 2 | [故事骨架](references/storySkeleton.md) | 剧本画布：故事核、人物弧、分集大纲、删减记录；确认分集方案 |
-| 3 | [改编策略](references/adaptationStrategy.md) | 剧本画布：按题材模板库取样后的改编原则与边界；确认取舍 |
-| 4 | [逐集剧本](references/episodeScript.md) | 剧本画布：本集完整剧本；默认一集一确认，再决定续写哪集 |
+| 3 | [改编策略](references/adaptationStrategy.md) | 剧本画布：先读题材手册定位，再按题材模板库取样后的改编原则与边界；确认取舍 |
+| 4 | [逐集剧本](references/episodeScript.md) | 剧本画布：本集完整剧本，含单集契约、钩子与台词策略；默认一集一确认，再决定续写哪集 |
 | 5 | [基础资产提取](references/baseAssets.md) | 资产画布：角色/场景/道具及出场集；确认复用、新建与视觉设定 |
 | 6 | [资产图片制作](references/generateAssets.md) | 资产画布：基础资产提示词与图片；先确认生成方案，再确认采用图片 |
 | 7 | [导演规划](references/directorPlan.md) | 当前集画布：分场、台词统计、情绪、过渡与注意事项 |
@@ -66,18 +66,19 @@ metadata:
 
 第 7–13 步每集循环。完成本集后让用户选择继续哪集；不要把“一集完成”理解为全剧已完成。基础资产可按已确认的剧本分批补齐，跨集仍在同一资产画布维护。
 
-题材模板库位于 `references/genrePacks/`，在第 3 步按来源题材选读一到两包：古装宫斗 `periodPalace.md`、都市重生 `urbanRebirth.md`、玄幻仙侠 `xianxiaCultivation.md`、悬疑推理 `mysteryInvestigation.md`。只取与本次来源匹配的功能位、节奏与词库，不整包照搬，也不与 [叙事类型](references/knowledge/narrativeGenres.md) 的方法重复。
+题材模板库位于 `references/genrePacks/`，第 3 步先读 [题材手册](references/genrePlaybook.md) 定位压力机制、钩子与制作难点，再按来源选读一到两包；手册内含 15 类题材的索引与比较，不要求整库通读。只取与本次来源匹配的功能位、节奏与词库，不整包照搬，也不与 [叙事类型](references/knowledge/narrativeGenres.md) 的方法重复。
 
 ## 知识如何随流程使用
 
 | 工作内容 | 必须读取的知识 | 必须落实的成果 |
 | --- | --- | --- |
-| 故事骨架、改编、逐集剧本 | [编剧方法](references/knowledge/scriptCraft.md) + [叙事类型](references/knowledge/narrativeGenres.md) 中本项目类型 | 剧本画布：人物欲望与阻碍、人物弧、情绪推进、信息释放、反转/伏笔及具体改编取舍 |
-| 基础/衍生资产设计与提示词 | [资产设计](references/knowledge/assetDesign.md) + [美术风格](references/knowledge/visualStyles.md) 中所选风格 | 资产画布：角色识别锚点、场景空间与色光、道具结构、变体差异、可执行提示词和采用版本 |
-| 导演规划与分镜 | [镜头设计](references/knowledge/shotCraft.md) + 本项目叙事类型；涉及视觉表达时读取所选美术风格 | 本集画布：镜头意图、信息可见范围、站位视轴、节奏和连续性，落入导演规划及具体镜头 |
-| 分镜图提示词与验收 | [图像提示词](references/knowledge/imagePromptCraft.md) + 所选美术风格 | 本集画布：首帧状态、景别/朝向、实际参考映射、适配模型的提示词与检查结果 |
-| 分镜图与视频审片 | [审图与审片](references/videoReview.md) | 本集画布：审片记录节点、逐镜结论、可用区间、问题与处理建议、版本排序 |
-| 视频提示词与验收 | [视频提示词](references/knowledge/videoPromptCraft.md) + 所选美术风格的视频表现方法 | 本集画布：按所选模式编写的时序/动作/声音、真实参考绑定与用途/控制/不得控制槽位、动态连续性与逐段验收 |
+| 故事骨架、改编、逐集剧本 | [编剧方法](references/knowledge/scriptCraft.md) + [改编忠实度](references/knowledge/adaptationFidelity.md) + [分集设计](references/knowledge/episodeDesign.md) + [台词方法](references/knowledge/dialogueCraft.md) + [叙事类型](references/knowledge/narrativeGenres.md) 中本项目类型 | 剧本画布：人物欲望与阻碍、事实标记与不可动清单、单集契约与出去状态、台词策略、信息释放、反转/伏笔及具体改编取舍 |
+| 题材定调与改编策略 | [型判定与赛道路由](references/knowledge/genreTypingRoute.md) + [题材手册](references/genrePlaybook.md) + 匹配的 1–2 个 [题材包](references/genrePacks/) | 剧本画布：看点驱动力分型、压力机制、人物功能位、节奏钩子、可拍场面与制作难点；不把模板当故事本身 |
+| 基础/衍生资产设计与提示词 | [资产设计](references/knowledge/assetDesign.md) + [角色设定稿工艺](references/knowledge/characterSheetCraft.md) + [声音方向](references/knowledge/voiceDirection.md) + [美术风格](references/knowledge/visualStyles.md) 中所选风格 | 资产画布：识别锚点、连续性锁面及适用镜、三视图与锁脸特写、角色声音方向、变体差异、可执行提示词和采用版本 |
+| 导演规划与分镜 | [场景工艺](references/knowledge/sceneCraft.md) + [镜头设计](references/knowledge/shotCraft.md) + [分镜工艺](references/knowledge/storyboardCraft.md) + 按需读取[漫剧与打戏](references/knowledge/comicAndFightCraft.md) + 本项目叙事类型 | 本集画布：场景价值转折、拍→镜拆分、切点变化、机位三件事、动作交接、关键帧起点、时长加总、站位视轴与连续性 |
+| 分镜图提示词与验收 | [图像提示词](references/knowledge/imagePromptCraft.md) + [通用图像配方](references/knowledge/imageRecipe.md) + 按需读取[提示词范式库](references/knowledge/promptPatternLibrary.md)与[生产板配方](references/knowledge/productionSheetRecipes.md) + 所选美术风格 | 本集画布：首帧状态、景别/朝向、实际参考映射、锁面在场、适配模型的提示词与检查结果 |
+| 分镜图与视频审片 | [审图与审片](references/videoReview.md) | 本集画布：审片记录节点、阻断级问题、逐镜证据、可用区间、返工路由、版本排序 |
+| 视频提示词与验收 | [视频提示词](references/knowledge/videoPromptCraft.md) + [视频动作工艺](references/knowledge/videoMotionCraft.md) + [情绪表演工艺](references/knowledge/emotionPerformanceCraft.md)（涉及人物表演时）+ [视频交付](references/knowledge/videoDelivery.md) + 按当前模型读取[模型方言](references/knowledge/modelDialects/)（按需）+ 所选美术风格的视频表现方法 | 本集画布：按所选模式编写的时序/动作/声音、真实参考绑定与用途/控制/不得控制槽位、锁面逐字在场、动态连续性与逐段验收 |
 | 整集成片与剪映 | [视频与交付](references/videoProduction.md) 第四节 | 交付目录：`时间线.json`、成片、外挂 SRT、回读核验结果；需要时附实验性剪映草稿 |
 
 叙事类型决定如何组织信息、情绪和镜头，美术风格决定形态、材质、色光和表现方式，两者独立选择，不把“悬疑”当画风或把“黏土”当剧情类型。用户已有明确选择就沿用；未选择时依据内容提出有理由的方案，确认后写入项目配置。

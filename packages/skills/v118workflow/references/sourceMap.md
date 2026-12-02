@@ -34,7 +34,7 @@
 | 逐集剧本 | 一次一个完整 `scriptItem`，按项目与集名更新正式剧本 | 每集一份完整正文，来源、范围、前集状态连续；修订原位更新，不变成新集 |
 | 基础资产 | 角色/场景/道具实体与出场剧本关联；润色提示词另行生成 | 资产画布唯一实体、名称/别名、类别、描述、出场集/场、真实节点引用；清单不冒充图片 |
 | 导演规划 | 六列分场表、逐场注意事项、必要过渡表 | 场次覆盖、台词条数/字数、0～10情绪及基调完整；不提前拆镜 |
-| 衍生与图片 | 父子记录、变化描述，以及独立生成结果 | 每个变体有真实父资产、需求依据和状态；已采用图才作正式图片引用，部分/跳过按衍生交接规则处理 |
+| 衍生与图片 | 父子记录、变化描述，以及独立生成结果 | 每个变体有真实父资产、需求依据和状态；已采用图才作正式图片引用，部分/跳过按衍生交接规则处理；变体登记保留的父锁面、允许变化项与适用集镜 |
 | 分镜表 | 场→片段→镜、片段级引用、每镜七列、片段≤15秒 | 原事件和台词完整、顺序正确、每镜数值时长、片段时长合计及实际引用；默认4字/秒加停顿与余量，其他表演口径明确确认 |
 | 纯文本多参面板 | 每片段一条分镜记录、独立track；描述含全部子镜，默认不出分镜图 | 每片段一个视频单元，完整保存原镜号、子镜文字、台词/音效和片段时长；仍有真实资产参考，不等于无参考的纯文生视频 |
 | 首帧面板与出图 | 每镜一条记录、独立track，按镜生成首帧图 | 每镜一个视频单元和一张首帧；原镜号与单镜时长不变。尾帧仅在实际选定模式需要时追加 |
@@ -71,6 +71,15 @@
 | [shotCraft](knowledge/shotCraft.md) | 叙事镜头语法、空间/视轴/动作连续、拆并镜、对白计时、转场和具体审阅 | `data/skills/production_skills/storyboard_table_techniques.md`、导演/表/面板执行技能与 `production_agent_supervision.md` |
 | [imagePromptCraft](knowledge/imagePromptCraft.md) | 景别词库、首帧语义、站位/朝向/反射面、参考绑定、Seedream 与 Nanobanana 提示词模板 | `data/skills/production_skills/storyboard_prompt_techniques.md`、`production_execution_storyboard_panel.md`，结合所选视觉技法 |
 | [videoPromptCraft](knowledge/videoPromptCraft.md) | 首帧、首尾帧、多参模式的动态/镜头/声音/引用结构与模型模板 | `data/modelPrompt/video/` 下通用首尾帧、通用多参、Wan 2.6、Seedance 2 四份文档，结合所选风格 `art_storyboard_video.md` |
+| [episodeDesign](knowledge/episodeDesign.md) | 单集契约、钩子类型、因果升级、出去状态、容量预算与节奏档案 | 补充知识来源，见下节 |
+| [dialogueCraft](knowledge/dialogueCraft.md) | 台词功能、潜台词、声音区分、信息释放、群戏与台词审查 | 补充知识来源，见下节 |
+| [genrePlaybook](genrePlaybook.md) 与 [genrePacks](genrePacks/) | 15 类题材的压力机制、功能位、节奏钩子、可拍场面与制作难点 | 补充知识来源，见下节 |
+| [storyboardCraft](knowledge/storyboardCraft.md) | 拍→镜拆分、切点变化、机位三件事、动作交接、关键帧冻结、时长加总 | 补充知识来源，见下节 |
+| [comicAndFightCraft](knowledge/comicAndFightCraft.md) | 漫剧关键帧词典、静态漫剧、打戏力学与镜头选择 | 补充知识来源，见下节 |
+| [imageRecipe](knowledge/imageRecipe.md) 与 [productionSheetRecipes](knowledge/productionSheetRecipes.md) | 通用图像配方、角色/场景/道具生产板、定向修改与审查 | 补充知识来源，见下节 |
+| [voiceDirection](knowledge/voiceDirection.md) + [assetDesign](knowledge/assetDesign.md) 连续性锁章节 | 参考音频边界、音色选型、跨镜锁面写法与逐字带出义务 | 补充知识来源，见下节 |
+| [videoMotionCraft](knowledge/videoMotionCraft.md) 与 [videoDelivery](knowledge/videoDelivery.md) | 动作预算、表演弧、摄影机合同、生成可行性、交付规格与验收 | 补充知识来源，见下节 |
+| [modelDialects](knowledge/modelDialects/) | Seedance 2.5 补充、MiniMax H3、Wan 3.0 的模型语法与失败清单 | 补充知识来源，见下节 |
 
 实际加载链路也已核对：
 
@@ -100,6 +109,60 @@
 - **提示词模板不等于工具协议。** 图像英文 JSON、视频旧式引用标记属于历史内容模板，转换为当前节点提示词和真实媒体引用；不把模板字段当节点配置，不把旧图片张数、视频时长或“不支持某动作”的假设当作当前模型事实。
 - **模型由真实能力决定。** 旧视频提示词有模型绑定、Wan、Seedance、通用首尾帧和多参分支，并非强制 Seedance；不套入当前其他 workflow 的默认模型。
 - **成片能力以实际工具为准。** 旧 README 提及拼接导出，制作路由不足以证明有对应通用接口；当前通过宿主 `timeline` 工具写时间线、渲染与导出剪映草稿，用 `ffprobe` 核验，缺少片段或核验未通过时如实交付有序片段及清单。
+
+## 补充知识来源（drama-skills）
+
+v1.2.0 起补充以下创作工艺，改编自 [zenstory-ai/drama-skills](https://github.com/zenstory-ai/drama-skills) v0.10.2（MIT License，Copyright (c) 2026 drama-skills contributors），已按 Toonflow 画布流程改写。只吸收创作方法与判据；不引入其 Python 脚本、五份 Markdown 文件契约、JSONL 决策权威、Dashboard、adapter 和 selftest，也不引入 Remotion 渲染栈。
+
+| 包内知识 | 远程来源 |
+| --- | --- |
+| [genrePlaybook](genrePlaybook.md)、[genrePacks](genrePacks/) | `skills/short-drama-develop/references/genre-and-hook-playbook.md`、`genre-cards/` |
+| [episodeDesign](knowledge/episodeDesign.md) | `skills/short-drama-develop/references/episode-design.md`、`story-craft.md`、`mechanism-loop.md`、`reveal-reversal-payoff.md` |
+| [dialogueCraft](knowledge/dialogueCraft.md) | `skills/short-drama-write/references/dialogue-craft.md` |
+| [scriptCraft](knowledge/scriptCraft.md) 扩充 | `skills/short-drama-write/references/script-craft.md` |
+| [storyboardCraft](knowledge/storyboardCraft.md) | `skills/short-drama-storyboard/references/production-shot-grammar.md`、`keyframe-craft.md`、`blocking-playbooks.md`、`coverage-audition.md`、`scene-visual-plan.md`、`shot-revision-identity.md` |
+| [comicAndFightCraft](knowledge/comicAndFightCraft.md) | `skills/short-drama-storyboard/references/comic-keyframe-lexicon.md`、`fight-craft.md` |
+| [imageRecipe](knowledge/imageRecipe.md)、[productionSheetRecipes](knowledge/productionSheetRecipes.md) | `skills/short-drama-image-prompts/references/` |
+| [voiceDirection](knowledge/voiceDirection.md)、[assetDesign](knowledge/assetDesign.md) 连续性锁章节 | `skills/short-drama-assets/references/continuity-lock.md`、`identity-vs-variant.md`、`voice-direction.md` |
+| [videoReview](videoReview.md) 扩充 | `skills/short-drama-review/references/` |
+| [videoMotionCraft](knowledge/videoMotionCraft.md)、[videoDelivery](knowledge/videoDelivery.md)、[modelDialects](knowledge/modelDialects/) | `skills/short-drama-video-prompts/references/` |
+
+再次分发这些改编内容时保留上述版权与许可声明。
+
+## 补充知识来源（video-skills-collection）
+
+[characterSheetCraft](knowledge/characterSheetCraft.md) 改编自 [YGtemple/video-skills-collection](https://github.com/YGtemple/video-skills-collection) 的 `skills/script-asset-master/references/character-assets.md`、`skills/ai短剧漫剧提示词库/references/03-人物角色资产.md`、`skills/jimeng-studio/references/04-character-anchor.md`（MIT License，Copyright (c) 2026 YGtemple），已按 Toonflow 画布流程改写。其中面容锚点子特征、锁面约束标准句式、头部转面组、棚拍白底与禁文字约束提炼自本地参考资料《复杂角色信息一致性角色卡》与《角色一致性提示词》，仅吸收方法，未引用原文。
+
+[promptPatternLibrary](knowledge/promptPatternLibrary.md) 改编自同一仓库的 `skills/ai短剧漫剧提示词库/references/05-场景资产与环境库.md`（十段式、真实感六项、形态锁定、动作物理五问、俯视图锁空间）与 `11-反推与提示词工程.md`（主辅微分层与各类公式），同上 MIT 许可，已按本地 300–500 字预算与节点字段改写。
+
+该文档第九节仅以链接方式引用 [OpenNana 提示词图库](https://opennana.com/awesome-prompt-gallery) 作为外部检索入口，未收录其任何条目原文；该站条目版权归原作者，不随本技能分发。
+
+只吸收可直接迁移的方法：角色设定稿的构图分工、面容锚点字段、题材化发型与服装层结构、提示词字数控制与自检项；以及提示词的主辅微分层、真实感六项、形态锁定、动作物理五问、俯视图锁空间与反推步骤。不引入其 `chr-`/`scn-`/`prp-` 资产编号、约 1MB 的成篇提示词库、脚本工具与元提示词模板，也不改变本地资产画布与节点字段。
+
+再次分发这些改编内容时保留上述版权与许可声明。
+
+## 补充知识来源（GitHub 编剧与短剧技能）
+
+v1.4.0 起补充以下内容，改写自两个 MIT 许可仓库，已按 Toonflow 画布流程重写，只吸收方法与判据：
+
+- [adaptationFidelity](knowledge/adaptationFidelity.md)：事实权威链、FACT/INFERENCE/ASSUMPTION/USER_OVERRIDE/OPEN_ITEM 五种标记、允许与禁止的改编动作、越界自检。来源：[lixiaoxiao9888-create/manju-laoli-skill](https://github.com/lixiaoxiao9888-create/manju-laoli-skill) 的 `sd-script-engine`（MIT License，Copyright (c) 2026 manju-laoli-skill contributors）。
+- [sceneCraft](knowledge/sceneCraft.md)：场景作为价值转折、五步场景分析、晚进早出、意趣/细节/道具三质量项、场景连接方式。来源：[jtydhr88/screenwriting-skills](https://github.com/jtydhr88/screenwriting-skills) 的 `sw-scene-craft`（MIT License，Copyright (c) 2026 screenwriting-skills contributors）。
+- [dialogueCraft](knowledge/dialogueCraft.md) 增补：称呼与关系账本四要素（来源 manju-laoli-skill）；书面转口语三改法、四种碎屑增法、机械化认症十条（生成侧，与原有潜台词分析互补）。
+- [episodeDesign](knowledge/episodeDesign.md) 增补：首场前 10 秒四要素（爆点、最小处境、行动问题、WHY_NOW）、分批生产合同与钩子债务。
+- [scriptCraft](knowledge/scriptCraft.md) 增补：反捧杀原则，评审必须指向具体位置与证据，不以鼓励结尾。
+
+未引入的内容及原因：
+
+- manju-laoli 的 Python 机检脚本（`gate_check.py`、`validate_prompt.py` 等）与 C1~C41 规则编号：遵守仓库不新增测试或自检脚本的约定，且其编号强绑特定模型语法。
+- 七态状态机与 STALE 传播、五席圆桌与 S/A/B 打分：对单次会话的 Agent 过重，容易变成自我表扬。
+- 戏曲、舞台、海外剧与解说赛道：与竖屏短剧无关。
+
+## 本地参考资料（仅提炼方法，未引用原文）
+
+以下文档的方法提炼自用户提供的本地资料，因未见开源许可，仅吸收方法论骨架，不收录原文段落，再次分发时不附带源文件：
+
+- [emotionPerformanceCraft](knowledge/emotionPerformanceCraft.md)：微表情参考库、减法式微表情（强度控制+动作归因+时间顺序）、情绪转折时间轴、双轨长镜头（外部任务线、公开/隐藏/残留层、波浪式失守、关系视线锚点、未完成表达）。来源：本地资料《情绪表达导演》（expression-cues、subtractive-expression-prompting、transition-patterns、advanced-acting-continuity）。
+- [genreTypingRoute](knowledge/genreTypingRoute.md)：女频三型（实力逆袭/身份反转/情感关系）与男频三型（成长/身份/预知）的型判定口诀、赛道细分与命门、皮肤映射、与现有题材包的路由关系。来源：本地资料《女频/男频短剧编剧 skill》（ticai-yurenshe.md 的型判定表与路由表）。
 
 ## 当前执行契约来源
 

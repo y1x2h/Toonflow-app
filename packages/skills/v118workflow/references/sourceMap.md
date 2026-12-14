@@ -157,6 +157,19 @@ v1.4.0 起补充以下内容，改写自两个 MIT 许可仓库，已按 Toonflo
 - 七态状态机与 STALE 传播、五席圆桌与 S/A/B 打分：对单次会话的 Agent 过重，容易变成自我表扬。
 - 戏曲、舞台、海外剧与解说赛道：与竖屏短剧无关。
 
+## 补充知识来源（InkOS）
+
+v1.4.0 起，[episodePromptTemplates](knowledge/episodePromptTemplates.md) 的提示词链编排与个别判据参考 [Narcooo/inkos](https://github.com/Narcooo/inkos)（AGPL-3.0-only）。
+
+该仓库许可与本项目 MIT 不兼容，因此不复制其文档原文，也不随本技能分发其文件；只吸收以下思想，并按 Toonflow 流程与画布落点重写：
+
+- 提示词链顺序：原素材理解 → 对标机制匹配 → 全剧方案 → 分批细纲 → 正文 → 审稿 → 按意见重写。本地映射到第 2–4 步，并改为默认单集、批量需用户明确授权。
+- 三条判据：大场面必须绑定目标、代价、线索和新危机；审稿标准按类型调整；不过早消耗终局底牌（提前完成最终牺牲、一次讲透核心秘密）。
+
+同一来源的判据已并入：[videoReview](videoReview.md) 第三节的提前兑付检查与按类型调整标准；[dialogueCraft](knowledge/dialogueCraft.md) 的动作行与叙述同类检查。
+
+不引入其 Pi-agent harness 契约、artifact revision 机制、长篇状态投影、交互电影与翻译流程：本项目的节点 provenance、阶段记录与逐阶段确认已覆盖对应职责，且已按当前工具深度定制。
+
 ## 本地参考资料（仅提炼方法，未引用原文）
 
 以下文档的方法提炼自用户提供的本地资料，因未见开源许可，仅吸收方法论骨架，不收录原文段落，再次分发时不附带源文件：

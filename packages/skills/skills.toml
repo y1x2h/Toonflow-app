@@ -38,6 +38,7 @@ references = [
   "v118workflow/references/knowledge/comicAndFightCraft.md",
   "v118workflow/references/knowledge/imageRecipe.md",
   "v118workflow/references/knowledge/characterSheetCraft.md",
+  "v118workflow/references/knowledge/episodePromptTemplates.md",
   "v118workflow/references/knowledge/promptPatternLibrary.md",
   "v118workflow/references/knowledge/emotionPerformanceCraft.md",
   "v118workflow/references/knowledge/genreTypingRoute.md",
